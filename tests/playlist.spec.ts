@@ -172,14 +172,16 @@ test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는
   await open(page, openBothConnected);
   await press(page, '이어서 재생');
   await page.clock.runFor(500);
+  // 1초와 3초 뒤의 시도는 실패하고, 7초 뒤에 저절로 다시 연결된다.
+  await body.set({ refusals: 2 });
   await body.drop();
   await page.clock.runFor(4000);
   expect(await stand.leds()).toEqual(WHITE);
+  await shows(page, '다시 연결하는 중');
 
-  await press(page, '연결하기');
+  await page.clock.runFor(3100);
   await shows(page, '화이트 솔리드');
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
-  await page.clock.runFor(100);
   expect(await body.leds()).toEqual(WHITE);
   expect((await nextLight(page)).name).toBe('레드 플로우');
   expect(errors).toEqual([]);
@@ -235,4 +237,25 @@ test('재생 중에 빈 내 조명을 보아도 멈출 수 있다', async ({ pag
   await openList(page, '내 조명');
   await press(page, '멈추기');
   await expect(page.getByRole('tabpanel').getByRole('button')).toHaveText(['조명 만들기']);
+});
+
+test('재생 중에 다시 적용을 눌러도 재생이 이어진다', async ({ page, body }) => {
+  await open(page);
+  await body.set({ replies: false });
+  await press(page, '이어서 재생');
+  await page.clock.runFor(3500);
+  await body.set({ replies: true });
+  await press(page, '다시 적용');
+  await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
+  expect((await nextLight(page)).name).toBe('화이트 솔리드');
+});
+
+test('본체가 연결되어 있지 않을 때 재생을 누르면 연결하고 재생한다', async ({ page, body }) => {
+  await open(page);
+  await page.reload();
+  await press(page, '이어서 재생');
+  await shows(page, '블루 브리딩');
+  await page.clock.runFor(100);
+  expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
+  expect((await nextLight(page)).name).toBe('화이트 솔리드');
 });

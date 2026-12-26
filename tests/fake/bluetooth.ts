@@ -7,6 +7,10 @@ export type GadgetSwitches = {
   replies: boolean;
   /** true면 명령을 받지만 보내기가 끝나지 않는다. */
   stalls: boolean;
+  /** true면 연결은 그대로인데 보내기가 실패한다. */
+  rejects: boolean;
+  /** true면 연결 시도가 끝나지 않는다. false로 돌리면 앱이 그사이 포기했더라도 그제야 붙는다. */
+  hangs: boolean;
   /** 앞으로 이 횟수만큼 연결을 거부한다. */
   refusals: number;
 };
@@ -44,6 +48,8 @@ declare global {
       gadgets: Record<GadgetName, {
         switches: GadgetSwitches;
         received: Received[];
+        /** 연결을 시도받은 시각(ms) */
+        attempts: number[];
         state: GadgetState;
         setPower(on: boolean): void;
         drop(): void;
@@ -84,6 +90,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     async writeValueWithoutResponse(data: BufferSource) {
       this.gadget.checkSession(this.session);
       if (this.uuid !== WRITE) throw fail('NotSupportedError', '쓸 수 없는 자리');
+      if (this.gadget.switches.rejects) throw fail('NetworkError', '보내기 실패');
       const bytes = ArrayBuffer.isView(data)
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
         : new Uint8Array(data);
@@ -95,6 +102,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   class Gadget extends EventTarget {
     readonly id: string;
     received: Received[] = [];
+    attempts: number[] = [];
     session = 0;
     notify?: Characteristic;
     // 07, 08은 09와 0A를 받은 뒤에만 통하고, 02를 받으면 다시 준비해야 한다.
@@ -110,6 +118,8 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
         device: this,
         get connected() { return gadget.state.connected; },
         async connect() {
+          gadget.attempts.push(Date.now());
+          while (gadget.switches.hangs) await new Promise((resolve) => { setTimeout(resolve, 50); });
           if (!gadget.switches.powered) throw fail('NetworkError', '기기가 꺼져 있음');
           if (gadget.switches.refusals > 0) {
             gadget.switches.refusals -= 1;
@@ -215,7 +225,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   }
 
   const make = (key: GadgetName, name: string) =>
-    new Gadget(name, { powered: true, replies: true, stalls: false, refusals: 0, ...options.gadgets[key] });
+    new Gadget(name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
     본체: make('본체', '632-221bedd30f4f8'),
     베이스: make('베이스', '632-2214e0e594727'),

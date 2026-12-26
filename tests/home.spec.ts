@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, openConnected, test } from './app.ts';
+import { expect, openConnected, reopenConnected, test } from './app.ts';
 
 const lightWindow = (page: Page) => page.locator('.window');
 
@@ -65,7 +65,7 @@ test('다시 열어도 마지막 조명과 밝기를 기억한다', async ({ pag
   await page.getByRole('slider', { name: '밝기' }).press('ArrowRight');
   await expect(page.getByText('밝기 81%')).toBeVisible();
 
-  await openConnected(page);
+  await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('트라이컬러 퍼플');
   await expect(page.getByText('밝기 81%')).toBeVisible();
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['트라이컬러 퍼플']);
