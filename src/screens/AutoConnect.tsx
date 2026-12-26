@@ -8,7 +8,7 @@ const ADDRESS = 'chrome://flags/#enable-web-bluetooth-new-permissions-backend';
  * 고르는 창 없이 연결하지 못하는 휴대폰에서, Chrome 설정을 바꾸는 방법.
  * 웹에서는 이 주소를 열 수 없어서 복사하게 한다. 다른 브라우저에는 이 설정이 없어서 먼저 묻는다.
  */
-export function AutoConnect() {
+export function AutoConnect({ hasLights }: { hasLights: boolean }) {
   const [chrome, setChrome] = useState<boolean | null>(null);
   return (
     <>
@@ -35,6 +35,7 @@ export function AutoConnect() {
         {chrome === false && (
           <div className="other-browser">
             <p className="note">자동 연결은 Chrome에서만 돼요<br />앱 주소를 복사해 Chrome에서 여세요</p>
+            {hasLights && <p className="note">내 조명은 저절로 옮겨지지 않아요<br />아래에서 파일로 내보내 옮기세요</p>}
             <CopyButton label="앱 주소 복사" text={location.origin} />
           </div>
         )}

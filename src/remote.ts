@@ -17,9 +17,10 @@ export type Gadget = 'body' | 'stand';
 
 /**
  * 연결 상태만으로는 알 수 없어 따로 알릴 것. 방금 누른 연결을 하지 못했음, 다른 기기로 바꾸는 중,
- * 바꾸지 못했음, 지금 쓰는 기기를 또 골랐음. 바꾸는 중에는 쓰던 기기를 그대로 쓴다.
+ * 바꾸지 못했음, 지금 쓰는 기기를 또 골랐음, 써 온 기기를 찾는 창을 고르지 않고 닫았음.
+ * 바꾸는 중에는 쓰던 기기를 그대로 쓴다.
  */
-export type Notice = 'connectFailed' | 'replacing' | 'replaceFailed' | 'sameDevice';
+export type Notice = 'connectFailed' | 'notPicked' | 'replacing' | 'replaceFailed' | 'sameDevice';
 
 /** 본체인지 확인하는 빨간 불. 처음 켜는 중, 못 켜서 다시 켜는 중, 켜졌음, 켜지 못했음 */
 export type CheckLight = 'lighting' | 'relighting' | 'lit' | 'unlit';
@@ -394,8 +395,11 @@ export const remote = {
     try {
       const { known, name } = state.gadgets[gadget];
       // 아직 정하지 않은 기기는 잘못 골랐을 수 있어서, 연결한 적이 있어도 다시 고르게 한다.
-      if (!known || !device.remembered) await device.choose({ wanted: name, except: state.gadgets[otherOf(gadget)].name, ready: leaving });
-      else if (!(await device.reconnect()) && device.link === 'lost') warn();
+      if (!known || !device.remembered) {
+        const picked = await device.choose({ wanted: name, except: state.gadgets[otherOf(gadget)].name, ready: leaving });
+        // 이 창에는 써 온 이름만 나온다. 다른 기기로 바꾼 사람에게는 비어 보이므로, 바꾸는 곳을 알려 준다.
+        if (!picked && known) notify(gadget, 'notPicked');
+      } else if (!(await device.reconnect()) && device.link === 'lost') warn();
     } catch (error) {
       console.warn(error);
       warn();

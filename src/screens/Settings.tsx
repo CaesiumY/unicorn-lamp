@@ -10,7 +10,8 @@ const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
-const NOTICE_TEXT: Record<Notice, string> = {
+/** notPicked는 이 화면의 바꾸기로 바로 풀 수 있어서 따로 알리지 않는다. */
+const NOTICE_TEXT: Record<Exclude<Notice, 'notPicked'>, string> = {
   connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '쓰던 기기예요',
 };
 
@@ -18,9 +19,11 @@ type Props = {
   links: Record<Gadget, Link>;
   known: Record<Gadget, boolean>;
   notices: Record<Gadget, Notice | null>;
+  /** 저장한 내 조명이 있으면 true */
+  hasLights: boolean;
 };
 
-export function Settings({ links, known, notices }: Props) {
+export function Settings({ links, known, notices, hasLights }: Props) {
   /** 지금 기기들로 맞바꾼 횟수 */
   const [swaps, setSwaps] = useState(0);
   const changing = Object.values(notices).includes('replacing');
@@ -44,7 +47,7 @@ export function Settings({ links, known, notices }: Props) {
             <div key={gadget} className="gadget">
               <span>
                 {name}
-                <span role="status">{notice ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
+                <span role="status">{notice && notice !== 'notPicked' ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
               </span>
               <div>
                 {known[gadget] && (
@@ -83,7 +86,7 @@ export function Settings({ links, known, notices }: Props) {
           </div>
         )}
       </section>
-      {!canRecall() && <AutoConnect />}
+      {!canRecall() && <AutoConnect hasLights={hasLights} />}
       <Backup />
     </main>
   );
