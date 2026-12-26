@@ -66,6 +66,13 @@ pnpm typecheck
 
 `pnpm test`는 앱을 빌드해 브라우저에서 열고, 가짜 본체와 베이스를 끼워 화면을 눌러 봅니다. 그래서 유니콘이 없어도 돌릴 수 있습니다. 포트가 겹치면 환경 변수 `PORT`로 바꿉니다.
 
+```
+pnpm shots               # 모든 화면을 찍어 shots/에 모으기
+pnpm shots origin/main   # main과 비교해 달라진 화면만 모으기
+```
+
+보통 글자와 큰 글자 두 가지로 찍습니다. 찍을 화면은 `tests/screens.ts`에 있습니다.
+
 ### 구조
 
 | 위치 | 하는 일 |
@@ -80,6 +87,8 @@ pnpm typecheck
 | `src/sw.js` | 오프라인용 저장. 빌드할 때 `vite.config.ts`가 파일 목록을 채운다 |
 | `tests/fake` | 가짜 본체와 베이스 |
 | `tests/app.ts` | 시험에서 앱을 열고 가짜 기기를 조작하는 도구 |
+| `tests/screens.ts` | 모든 화면과 상태의 목록. 글이 잘리는지 보는 시험과 `pnpm shots`가 함께 쓴다 |
+| `scripts/shots.js` | 화면 사진 찍기와 커밋끼리 비교하기 |
 | `prototype` | 실물로 명령을 확인한 시험 페이지 |
 | `docs/design` | 확정한 화면의 원본 |
 

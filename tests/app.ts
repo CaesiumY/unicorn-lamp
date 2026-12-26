@@ -12,7 +12,7 @@ const DEFAULTS: FakeOptions = {
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
-class GadgetHandle {
+export class GadgetHandle {
   constructor(private page: Page, private name: GadgetName) {}
 
   /** 받은 명령과 받은 시각(ms). */
@@ -96,32 +96,75 @@ export async function expectButtonsFit(page: Page) {
   }
 }
 
-/** 글이 버튼에 가리거나, 버튼 글자가 버튼 밖으로 나가거나, 화면이 옆으로 밀리지 않는지. 큰 글자에서 확인한다. */
+/** 글이 버튼에 가리거나, 버튼 글자가 버튼 밖으로 나가거나, 화면이 옆으로 밀리지 않는지. */
 export async function expectNothingHidden(page: Page) {
   const hidden = await page.evaluate(() => {
     const found: string[] = [];
+    // 물어보는 창이 떠 있으면 그 밑의 화면은 누를 수 없으므로 창만 본다.
+    const top = document.querySelector('[role="alertdialog"]') ?? document.body;
     const isShown = (el: Element) => getComputedStyle(el).visibility === 'visible';
     for (const screen of [document.documentElement, ...document.querySelectorAll('main')]) {
       if (isShown(screen) && screen.scrollWidth > screen.clientWidth) found.push('화면이 옆으로 넘침');
     }
-    const buttons = [...document.querySelectorAll('button')].filter(isShown);
+
+    /** el의 자리에서, other와 함께 움직이지 않는 스크롤 칸에 가려진 만큼을 뺀 것. */
+    function seen(rect: DOMRect, el: Element, other: Element) {
+      let { left, right, top, bottom } = rect;
+      for (let box = el.parentElement; box && !box.contains(other); box = box.parentElement) {
+        if (getComputedStyle(box).overflowY === 'visible') continue;
+        const edge = box.getBoundingClientRect();
+        [left, right] = [Math.max(left, edge.left), Math.min(right, edge.right)];
+        [top, bottom] = [Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
+      }
+      return { left, right, top, bottom };
+    }
+
+    const buttons = [...top.querySelectorAll('button')].filter(isShown);
     for (const button of buttons) if (button.scrollWidth > button.clientWidth) found.push(`버튼 글자가 넘침: ${button.textContent}`);
-    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const texts = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-      if (!isShown(node.parentElement!)) continue;
+      const holder = node.parentElement!;
+      if (!isShown(holder)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
-      for (const text of range.getClientRects()) {
+      for (const rect of range.getClientRects()) {
         for (const button of buttons) {
-          const box = button.getBoundingClientRect();
-          const meets = text.left < box.right && text.right > box.left && text.top < box.bottom && text.bottom > box.top;
-          if (meets && !button.contains(node)) found.push(`"${node.textContent}" 글이 "${button.textContent}" 버튼과 겹침`);
+          if (button.contains(node)) continue;
+          const text = seen(rect, holder, button);
+          const box = seen(button.getBoundingClientRect(), button, holder);
+          const [left, right] = [Math.max(text.left, box.left), Math.min(text.right, box.right)];
+          const [upper, lower] = [Math.max(text.top, box.top), Math.min(text.bottom, box.bottom)];
+          if (left < right && upper < lower) found.push(`"${node.textContent}" 글이 "${button.textContent}" 버튼과 겹침`);
         }
       }
     }
     return found;
   });
   expect(hidden).toEqual([]);
+}
+
+/** 세 낱말이 넘는 문장이 여러 줄이 될 때, 마지막 줄에 낱말 하나만 남지 않는지. */
+export async function expectNoStrayWord(page: Page) {
+  const stray = await page.evaluate(() => {
+    const found: string[] = [];
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const text = node.textContent!.trimEnd();
+      const last = text.lastIndexOf(' ');
+      const holder = node.parentElement!;
+      if (getComputedStyle(holder).visibility !== 'visible' || holder.closest('code, button, script, style')) continue;
+      if (text.trim().split(' ').length <= 3) continue;
+      const topOf = (from: number, to: number) => {
+        const range = document.createRange();
+        range.setStart(node!, from);
+        range.setEnd(node!, to);
+        return range.getBoundingClientRect().top;
+      };
+      if (topOf(last - 1, last) < topOf(last + 1, text.length)) found.push(text);
+    }
+    return found;
+  });
+  expect(stray).toEqual([]);
 }
 
 /** 큰 글자를 쓰는 휴대폰. 화면을 통째로 키우는 것(좁아짐)과 글자만 키우는 것이 있다. */

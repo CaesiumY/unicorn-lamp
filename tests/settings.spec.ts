@@ -3,25 +3,6 @@ import { enlarge, expect, expectButtonsFit, expectNothingHidden, LARGE_TEXT, ope
 
 const row = (page: Page, nth: number) => page.locator('.gadget').nth(nth - 1).getByRole('status');
 
-/** 세 낱말이 넘는 안내인데 마지막 줄에 낱말이 하나만 남은 것. */
-const strayWords = (page: Page) => page.locator('.auto').evaluate((group) => {
-  const found: string[] = [];
-  const texts = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
-  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-    const text = node.textContent!.trim();
-    const last = text.lastIndexOf(' ');
-    if (node.parentElement!.closest('code, button') || text.split(' ').length <= 3) continue;
-    const topOf = (from: number, to: number) => {
-      const range = document.createRange();
-      range.setStart(node!, from);
-      range.setEnd(node!, to);
-      return range.getBoundingClientRect().top;
-    };
-    if (topOf(last - 1, last) < topOf(last + 1, text.length)) found.push(text);
-  }
-  return found;
-});
-
 async function openSettings(page: Page) {
   await openBothConnected(page);
   await press(page, '설정');
@@ -73,11 +54,6 @@ for (const large of LARGE_TEXT) {
     await press(page, '기기 2 연결');
     await expect(row(page, 2)).toHaveText('연결하지 못했어요');
     await expectNothingHidden(page);
-    for (const answer of ['네', '아니요']) {
-      await press(page, answer);
-      await expectNothingHidden(page);
-      expect(await strayWords(page)).toEqual([]);
-    }
     // 저장했다는 말은 잠깐만 보여서, 시계를 멈추고 잰다.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await press(page, '파일로 내보내기');
