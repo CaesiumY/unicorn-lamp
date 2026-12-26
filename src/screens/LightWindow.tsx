@@ -1,6 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import type { Light } from '../light/light.ts';
-import { remote } from '../remote.ts';
 import { lookOf } from './look.ts';
 
 // 가장 어두울 때도 손잡이가 보이도록 빛을 이만큼 남긴다.
@@ -10,7 +9,7 @@ const SLOP = 8;
 type Drag = { id: number; x: number; y: number; bright: number; room: number; moving: boolean };
 
 /** 지금 조명의 색과 움직임이 보이고, 옆으로 밀면 민 만큼 밝기가 바뀌는 큰 창. */
-export function LightWindow({ light }: { light: Light | null }) {
+export function LightWindow({ light, onBright }: { light: Light | null; onBright: (bright: number) => void }) {
   const drag = useRef<Drag | null>(null);
   const [held, setHeld] = useState(false);
 
@@ -38,7 +37,7 @@ export function LightWindow({ light }: { light: Light | null }) {
       setHeld(true);
     }
     const bright = from.bright + ((clientX - from.x) / from.room) * 99;
-    remote.setBright(Math.round(Math.max(1, Math.min(100, bright))));
+    onBright(Math.round(Math.max(1, Math.min(100, bright))));
   }
 
   function drop({ pointerId }: PointerEvent) {
@@ -77,7 +76,7 @@ export function LightWindow({ light }: { light: Light | null }) {
             min="1"
             max="100"
             value={light.bright}
-            onChange={(event) => remote.setBright(Number(event.target.value))}
+            onChange={(event) => onBright(Number(event.target.value))}
           />
           <div className="grip" aria-hidden="true" style={{ transform: `translateX(${at * 100}%)` }} />
           <div className="ring" aria-hidden="true" />
@@ -87,15 +86,17 @@ export function LightWindow({ light }: { light: Light | null }) {
   );
 }
 
+const glowKey = (light: Light) => (light.kind === '한 가지 색' ? light.color + light.effect : light.mix);
+
 /** 조명이 바뀌면 앞 조명 위로 새 조명이 서서히 나타난다. */
 function Glow({ light }: { light: Light }) {
   const [shown, setShown] = useState<{ now: Light; before?: Light }>({ now: light });
-  if (shown.now.name !== light.name) setShown({ now: light, before: shown.now });
+  if (glowKey(shown.now) !== glowKey(light)) setShown({ now: light, before: shown.now });
   return [shown.before, light].map((layer) => {
     if (!layer) return null;
     const { under, glow, width = '100%', move, lines } = lookOf(layer);
     return (
-      <div key={layer.name} className="glow-layer" style={{ background: under }}>
+      <div key={glowKey(layer)} className="glow-layer" style={{ background: under }}>
         <div className="glow" style={{ width, background: glow, animation: layer === light ? move : 'none' }} />
         {lines && <div className="glow-lines" style={{ background: lines }} />}
       </div>
