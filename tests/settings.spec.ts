@@ -309,21 +309,46 @@ test.describe('시계를 멈추고', () => {
     expect((await newBody.state()).connected).toBe(false);
   });
 
-  test('바꾸는 중에 첫 화면에서 연결하기를 눌러도 따로 연결하지 않는다', async ({ page, body, newBody }) => {
-    await openStopped(page, newBody);
+  for (const succeeds of [true, false]) {
+    test(`끊긴 본체를 바꾸는 중에 누른 조명은, 바꾸기가 ${succeeds ? '되면 새 본체에' : '안 되면 쓰던 본체에'} 켜진다`, async ({ page, body, stand, newBody }) => {
+      await openStopped(page, newBody);
+      await press(page, '설정');
+      await press(page, '본체 연결 끊기');
+      await page.clock.runFor(1000);
+      await newBody.set({ hangs: true });
+      await press(page, '본체 바꾸기');
+      await press(page, '뒤로');
+      await press(page, '레드 브리딩');
+      await page.clock.runFor(500);
+      // 새 본체가 붙을 때까지는 쓰던 본체가 켜져 있다.
+      expect(await body.state()).toMatchObject({ connected: true, leds: RED });
+      if (succeeds) await newBody.set({ hangs: false });
+      await page.clock.runFor(11_000);
+      const [used, unused] = succeeds ? [newBody, body] : [body, newBody];
+      for (const gadget of [used, stand]) expect(await gadget.state()).toMatchObject({ connected: true, leds: RED });
+      expect((await unused.state()).connected).toBe(false);
+      await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+    });
+  }
+
+  test('바꾸려고 고른 기기를 첫 화면에서 또 골라도, 먼저 붙은 연결이 끊기지 않는다', async ({ page, body }) => {
+    await page.clock.install({ time: 0 });
+    await openConnected(page);
+    await page.reload();
+    await page.clock.pauseAt(60_000);
     await press(page, '설정');
-    await press(page, '본체 연결 끊기');
-    await page.clock.runFor(1000);
-    const before = (await body.attempts()).length;
-    await newBody.set({ hangs: true });
+    await body.set({ hangs: true });
     await press(page, '본체 바꾸기');
+    await page.clock.runFor(20);
     await press(page, '뒤로');
     await press(page, '연결하기');
-    await page.clock.runFor(100);
-    expect(await body.attempts()).toHaveLength(before);
-    await newBody.set({ hangs: false });
-    await page.clock.runFor(200);
-    await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+    // 가짜 기기는 시도마다 50ms 간격으로 붙을 수 있는지 본다. 바꾸기 쪽이 먼저 붙게 시각을 맞춘다.
+    await page.clock.runFor(20);
+    await body.set({ hangs: false });
+    await page.clock.runFor(1000);
+    await expect(page.getByRole('status')).toHaveText('본체 연결됨');
+    expect((await body.state()).connected).toBe(true);
+    expect(await body.attempts()).toHaveLength(2);
   });
 
   test('한쪽에만 켠 조명은 맞바꾸면 새 자리를 따라간다', async ({ page, body, stand, newBody }) => {

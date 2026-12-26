@@ -216,6 +216,8 @@ export class Device {
     device.addEventListener('gattserverdisconnected', this.#lose);
     try {
       const { writer, notifier } = await within(CONNECT_MS, this.#prepare(gatt), stop);
+      // 뒤에 시도한 Device가 아직 붙지 않았으면, 먼저 붙은 이쪽이 쓴다.
+      owners.set(gatt, this);
       const replies = new Replies(this.#onChange);
       notifier.addEventListener('characteristicvaluechanged', () => {
         if (this.#replies === replies && notifier.value) replies.read(notifier.value);
