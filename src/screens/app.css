@@ -43,8 +43,9 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .intro p span { display: block; }
 /* 도움말이 한 줄이든 두 줄이든 제목이 같은 자리에 있게 한다. */
 .intro h1 + p { min-height: 3em; }
-.answers { flex-shrink: 0; display: flex; gap: 8px; }
-.answers button { flex: 1; width: auto; }
+/* 글자가 커서 나란히 놓기 좁으면 위아래로 나눈다. */
+.answers { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.answers button { flex: 1; width: auto; min-width: max-content; padding: 0 16px; }
 .intro [role='alert'] { color: #FFFFFF; }
 
 .primary {
@@ -71,16 +72,19 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .bar :is(h1, p) { flex: 1; font-size: 17px; font-weight: 600; line-height: normal; letter-spacing: normal; }
 .group-name { margin: 12px 0 0 14px; font-size: 15px; font-weight: 600; color: #C3C3C6; }
 .group { padding: 6px; border-radius: 28px; background: #202027; }
+/* 글자가 커서 한 줄에 다 들어가지 않으면 버튼이 아랫줄로 내려간다. */
 .gadget {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   min-height: 64px;
-  padding: 0 6px 0 16px;
+  padding: 6px 6px 6px 16px;
   font-size: 17px;
   font-weight: 500;
 }
-.gadget > span { flex: 1; min-width: 0; line-height: 1.4; }
+.gadget > div { display: flex; gap: 8px; margin-left: auto; }
+.gadget > span { flex: 1 0 auto; line-height: 1.4; }
 .gadget [role='status'] { display: block; font-size: 15px; font-weight: 400; color: #C3C3C6; }
 .gadget button[data-disabled] { color: #7A7A85; }
 .gadget button {
@@ -93,9 +97,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 600;
 }
 
-.backup { position: relative; display: grid; gap: 8px; padding: 10px; }
+.backup { display: grid; gap: 8px; padding: 10px; }
 .backup [role='status'] { font-size: 15px; color: #C3C3C6; }
-.saved-note { position: absolute; top: 10px; right: 24px; line-height: 48px; pointer-events: none; }
 /* 비어 있어도 화면 낭독기가 바뀐 글을 읽도록 남겨 두되, 간격은 차지하지 않게 한다. */
 .restored-note:empty { margin-top: -8px; }
 .restored-note:not(:empty) { padding: 0 12px 4px; }
@@ -408,6 +411,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 }
 .timer-run :is(.left, .ended) { font-size: 72px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; }
 .timer-run .ended { font-size: 30px; }
+.timer-run [role='alert'] span { display: block; }
 .timer-actions { flex-shrink: 0; display: flex; gap: 8px; }
 .timer-actions button { flex: 1; min-height: 56px; border-radius: 28px; background: #17171C; font-weight: 600; }
 

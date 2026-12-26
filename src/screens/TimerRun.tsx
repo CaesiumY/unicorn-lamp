@@ -40,7 +40,7 @@ export function TimerRun({ phase, left, end, sounding }: TimerState) {
           <>
             <p className="left" role="timer">{timeLeft(left)}</p>
             <p>{left <= FADING ? '서서히 꺼지는 중' : `${clockTime(end)}에 불이 꺼져요`}</p>
-            {!sounding && <p role="alert">화면을 켜 두세요. 화면이 꺼지면 타이머가 멈출 수 있어요</p>}
+            {!sounding && <p role="alert"><span>화면을 켜 두세요</span> <span>화면이 꺼지면 타이머가 멈출 수 있어요</span></p>}
           </>
         ) : (
           <>

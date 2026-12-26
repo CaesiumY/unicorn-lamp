@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectButtonsFit, press, test, willPick } from './app.ts';
+import { enlarge, expect, expectButtonsFit, expectNothingHidden, LARGE_TEXT, press, test, willPick } from './app.ts';
 
 // 앱이 모르는 이름이라, 어느 쪽인지 불빛으로 물어야 한다.
 const STRANGERS = { names: { 본체: '632-aaaaaaaaaaaaa', 베이스: '632-bbbbbbbbbbbbb' } };
@@ -151,9 +151,12 @@ test('빨간 불을 켜지 못하면 묻지 않고, 다시 켠 뒤에 묻는다'
 });
 
 test('불은 켜졌는데 답하지 않는 기기도 연결할 수 있다', async ({ page, body }) => {
+  await page.clock.install();
   await page.addInitScript(() => { window.fakeBluetooth.gadgets.본체.switches.replies = false; });
   await page.goto('/');
   await press(page, '연결하기');
+  await expect.poll(() => body.leds()).toEqual(RED);
+  await page.clock.runFor(3000);
   await expect(title(page)).toHaveText('불을 켜지 못했어요');
   expect(await body.leds()).toEqual(RED);
   await press(page, '불이 켜져 있어요');
@@ -213,3 +216,25 @@ test('베이스를 정한 뒤 다시 열면, 끊긴 베이스를 연결됐다고
   await expect(page.getByText('이제 본체만 고르면 돼요')).toBeVisible();
   await expect(page.getByText('베이스는 연결됐어요')).toHaveCount(0);
 });
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 처음 연결 화면의 글이 버튼에 가리지 않는다`, async ({ page, body }) => {
+    await page.goto('/');
+    await enlarge(page, large);
+    await body.set({ refusals: 1 });
+    await press(page, '연결하기');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expectNothingHidden(page);
+    await body.set({ rejects: true });
+    await press(page, '연결하기');
+    await expect(title(page)).toHaveText('불을 켜지 못했어요');
+    await expectNothingHidden(page);
+    await body.set({ rejects: false });
+    await press(page, '다시 켜기');
+    await expect(title(page)).toHaveText('본체가 빨갛게 켜졌나요?');
+    await expectNothingHidden(page);
+    await press(page, '아니요');
+    await expect(page.getByText('베이스는 연결됐어요')).toBeVisible();
+    await expectNothingHidden(page);
+  });
+}

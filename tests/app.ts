@@ -106,6 +106,41 @@ export async function expectButtonsFit(page: Page) {
   }
 }
 
+/** 글이 버튼에 가리거나, 버튼 글자가 버튼 밖으로 나가거나, 화면이 옆으로 밀리지 않는지. 큰 글자에서 확인한다. */
+export async function expectNothingHidden(page: Page) {
+  const hidden = await page.evaluate(() => {
+    const found: string[] = [];
+    if (document.documentElement.scrollWidth > innerWidth) found.push('화면이 옆으로 넘침');
+    const buttons = [...document.querySelectorAll('button')];
+    for (const button of buttons) if (button.scrollWidth > button.clientWidth) found.push(`버튼 글자가 넘침: ${button.textContent}`);
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const text of range.getClientRects()) {
+        for (const button of buttons) {
+          const box = button.getBoundingClientRect();
+          const meets = text.left < box.right && text.right > box.left && text.top < box.bottom && text.bottom > box.top;
+          if (meets && !button.contains(node)) found.push(`"${node.textContent}" 글이 "${button.textContent}" 버튼과 겹침`);
+        }
+      }
+    }
+    return found;
+  });
+  expect(hidden).toEqual([]);
+}
+
+/** 큰 글자를 쓰는 휴대폰. 화면을 통째로 키우는 것(좁아짐)과 글자만 키우는 것이 있다. */
+export const LARGE_TEXT = [
+  ['화면을 1.3배로 키우면', { width: 277, height: 600 }, '100%'],
+  ['글자만 1.5배로 키우면', { width: 360, height: 780 }, '150%'],
+] as const;
+
+export async function enlarge(page: Page, [, size, text]: (typeof LARGE_TEXT)[number]) {
+  await page.setViewportSize(size);
+  await page.addStyleTag({ content: `html { text-size-adjust: ${text}; }` });
+}
+
 /** 처음 연 앱에서 본체를 골라, 베이스를 묻는 화면까지 간다. */
 export async function connectFirstBody(page: Page) {
   await press(page, '연결하기');

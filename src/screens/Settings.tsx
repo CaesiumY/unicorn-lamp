@@ -4,27 +4,28 @@ import { canRecall, type Link } from '../device/device.ts';
 import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
-import { remote, type Gadget, type Replacing } from '../remote.ts';
+import { remote, type Gadget, type Notice } from '../remote.ts';
 
 const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
-const REPLACE_TEXT = { connecting: '바꾸는 중', failed: '바꾸지 못했어요', same: '지금 쓰는 기기예요' };
+const NOTICE_TEXT: Record<Notice, string> = {
+  connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '지금 쓰는 기기예요',
+};
 
 type Props = {
   links: Record<Gadget, Link>;
   known: Record<Gadget, boolean>;
-  failed: Gadget | null;
-  replacing: Replacing | null;
+  notices: Record<Gadget, Notice | null>;
 };
 
-export function Settings({ links, known, failed, replacing }: Props) {
+export function Settings({ links, known, notices }: Props) {
   /** 지금 기기들로 맞바꾼 횟수 */
   const [swaps, setSwaps] = useState(0);
-  const changing = replacing?.phase === 'connecting';
-  // 바꾸지 못했다는 말이 다음에 설정을 열 때까지 남지 않게 한다.
-  useEffect(() => remote.clearReplacing, []);
+  const changing = Object.values(notices).includes('replacing');
+  // 여기서 알린 말이 다음에 설정을 열 때까지 남지 않게 한다.
+  useEffect(() => remote.clearNotices, []);
   return (
     <main className="screen">
       <div className="bar">
@@ -38,32 +39,33 @@ export function Settings({ links, known, failed, replacing }: Props) {
           // 저절로 다시 연결하는 중에도 그만두게 할 수 있다.
           const closable = link === 'on' || link === 'retrying';
           const action = closable ? '연결 끊기' : '연결';
-          const state = replacing?.gadget === gadget ? REPLACE_TEXT[replacing.phase]
-            : failed === gadget ? '연결하지 못했어요' : STATE_TEXT[link];
+          const notice = notices[gadget];
           return (
             <div key={gadget} className="gadget">
               <span>
                 {name}
-                <span role="status">{state}</span>
+                <span role="status">{notice ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
               </span>
-              {known[gadget] && (
+              <div>
+                {known[gadget] && (
+                  <Button
+                    aria-label={`${name} 바꾸기`}
+                    disabled={changing || link === 'connecting'}
+                    focusableWhenDisabled
+                    onClick={() => { setSwaps(0); void remote.replace(gadget); }}
+                  >
+                    바꾸기
+                  </Button>
+                )}
                 <Button
-                  aria-label={`${name} 바꾸기`}
-                  disabled={changing || link === 'connecting'}
+                  aria-label={`${name} ${action}`}
+                  disabled={link === 'connecting'}
                   focusableWhenDisabled
-                  onClick={() => { setSwaps(0); void remote.replace(gadget); }}
+                  onClick={() => (closable ? remote.disconnect(gadget) : remote.connect(gadget))}
                 >
-                  바꾸기
+                  {action}
                 </Button>
-              )}
-              <Button
-                aria-label={`${name} ${action}`}
-                disabled={link === 'connecting'}
-                focusableWhenDisabled
-                onClick={() => (closable ? remote.disconnect(gadget) : remote.connect(gadget))}
-              >
-                {action}
-              </Button>
+              </div>
             </div>
           );
         })}

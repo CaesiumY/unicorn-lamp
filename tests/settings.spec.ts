@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectButtonsFit, openBothConnected, openConnected, press, test, willPick } from './app.ts';
+import { enlarge, expect, expectButtonsFit, expectNothingHidden, LARGE_TEXT, openBothConnected, openConnected, press, test, willPick } from './app.ts';
 
 const RED = Array(17).fill('#FF2338');
 const BLACK = Array(17).fill('#000000');
@@ -258,4 +258,49 @@ test.describe('시계를 멈추고', () => {
     await page.clock.runFor(500);
     expect([await body.leds(), await stand.leds()]).toEqual([BLUE, RED]);
   });
+});
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 설정의 글이 버튼에 가리지 않는다`, async ({ page, body, stand, newBody }) => {
+    await openBothConnected(page);
+    await enlarge(page, large);
+    await press(page, '설정');
+    await expectNothingHidden(page);
+    await newBody.setPower(true);
+    await newBody.set({ refusals: 1 });
+    await willPick(page, '새 본체');
+    await press(page, '본체 바꾸기');
+    await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+    await expectNothingHidden(page);
+    for (const gadget of [body, stand]) {
+      await gadget.set({ hangs: true });
+      await gadget.drop();
+    }
+    for (const name of ['본체', '베이스']) await expect(row(page, name)).toHaveText('다시 연결하는 중');
+    await expectNothingHidden(page);
+    for (const answer of ['네', '아니요']) {
+      await press(page, answer);
+      await expectNothingHidden(page);
+    }
+    await press(page, '파일로 내보내기');
+    await expect(page.getByRole('button', { name: '저장했어요' })).toBeVisible();
+    await expectNothingHidden(page);
+  });
+}
+
+test('연결하지 못한 뒤 저절로 다시 연결하거나 끊으면 지금 상태가 보인다', async ({ page, body }) => {
+  await page.clock.install();
+  await openConnected(page);
+  await body.set({ refusals: 99 });
+  await body.drop();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('다시 연결하는 중');
+  await page.clock.runFor(70_000);
+  await press(page, '설정');
+  await press(page, '본체 연결');
+  await expect(row(page, '본체')).toHaveText('연결하지 못했어요');
+  await body.set({ hangs: true });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(row(page, '본체')).toHaveText('다시 연결하는 중');
+  await press(page, '본체 연결 끊기');
+  await expect(row(page, '본체')).toHaveText('연결 안 됨');
 });

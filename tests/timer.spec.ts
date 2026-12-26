@@ -378,7 +378,7 @@ test('소리가 막히면 화면을 켜 두라고 알리고, 소리가 나면 �
   await page.evaluate(() => { window.fakeAudio.blocked = true; });
   await press(page, '시작');
   await page.clock.runFor(1000);
-  await expect(page.getByRole('alert')).toHaveText('화면을 켜 두세요. 화면이 꺼지면 타이머가 멈출 수 있어요');
+  await expect(page.getByRole('alert')).toHaveText('화면을 켜 두세요 화면이 꺼지면 타이머가 멈출 수 있어요');
   await expect(left(page)).toHaveText('29:59');
   await page.evaluate(() => { window.fakeAudio.blocked = false; });
   await page.clock.runFor(1000);
