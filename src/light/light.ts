@@ -42,6 +42,15 @@ export const MIXES = {
 
 export type Mix = keyof typeof MIXES;
 
+/** 연출의 마지막 색과 걸리는 시간(ms). 끝나면 17개가 모두 이 색으로 남는다. */
+export const SHOWS = {
+  'NT-D': { color: '#FF2338', lasts: 2400 },
+  각성: { color: '#2BD964', lasts: 3000 },
+  '시스템 부트': { color: '#FFFFFF', lasts: 2400 },
+};
+
+export type ShowName = keyof typeof SHOWS;
+
 type Common = { name: string; speed: number; direction: 0 | 1 };
 type OneColor = Common & {
   kind: '한 가지 색';
@@ -50,9 +59,10 @@ type OneColor = Common & {
   effect: Effect;
 };
 type ManyColors = Common & { kind: '여러 색'; mix: Mix };
+type Show = { kind: '연출'; name: ShowName };
 
 /** 자기 밝기가 없어서, 켜면 지금 밝기를 이어받는다. */
-export type BasicLight = OneColor | ManyColors;
+export type BasicLight = OneColor | ManyColors | Show;
 export type Light = BasicLight & { bright: number };
 
 // 실물에서 확인한 속도와 방향.
@@ -73,6 +83,7 @@ export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
   ],
   '여러 색': Object.entries(MIXES).map(([mix, { name }]) =>
     ({ name, kind: '여러 색', mix: Number(mix) as Mix, ...PACE })),
+  연출: (Object.keys(SHOWS) as ShowName[]).map((name) => ({ name, kind: '연출' })),
 };
 
 /** 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 정도는 실물을 보며 고친다. */
@@ -89,13 +100,16 @@ function lookBytes(light: Light) {
     const { color, effect } = light;
     return [1, effect === '라이즈' ? RISES[color] ?? EFFECTS.솔리드 : EFFECTS[effect], ...grb(color)];
   }
+  if (light.kind === '연출') return [1, EFFECTS.솔리드, ...grb(SHOWS[light.name].color)];
   // 투톤과 일렉트로는 여러 색이지만 명령은 한 가지 색 쪽에 있다.
   if (light.mix > 200) return [1, light.mix, ...grb(MIXES[light.mix].colors[0])];
   return [3, light.mix, 0, 0, 0];
 }
 
+/** 연출이면 마지막 모습을 켜는 명령이다. */
 export function lightCommand(light: Light): Command {
-  return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
+  const { speed, direction } = light.kind === '연출' ? PACE : light;
+  return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, speed, direction, 0, 0];
 }
 
 export const brightCommand = (bright: number): Command => [0x55, 0xaa, 0x03, 0x01, bright, 0, 0];

@@ -1,5 +1,5 @@
 import type { Command } from '../device/queue.ts';
-import { grb, MIXES, type Light } from './light.ts';
+import { grb, MIXES, SHOWS, type Light } from './light.ts';
 
 const COUNT = 17;
 const SOLID = 1;
@@ -9,7 +9,10 @@ const SPEED = 100;
 export const BLACK = '#000000';
 
 /** 본체에 든 조명은 LED마다의 색을 알 수 없어서, 순서대로 끄고 켤 때 이 색으로 대신한다. */
-export const mainColor = (light: Light) => (light.kind === '한 가지 색' ? light.color : MIXES[light.mix].colors[0]);
+export function mainColor(light: Light) {
+  if (light.kind === '연출') return SHOWS[light.name].color;
+  return light.kind === '한 가지 색' ? light.color : MIXES[light.mix].colors[0];
+}
 
 /**
  * LED 17개를 한꺼번에 한 색으로 칠한다. 앞의 두 명령은 LED를 따로 바꾸는 상태를 연다.

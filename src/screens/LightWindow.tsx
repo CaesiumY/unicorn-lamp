@@ -10,7 +10,9 @@ const SLOP = 8;
 type Drag = { id: number; x: number; y: number; bright: number; room: number; moving: boolean };
 
 /** 지금 조명의 색과 움직임이 보이고, 옆으로 밀면 민 만큼 밝기가 바뀌는 큰 창. 끄면 아래에서 위로 어두워진다. */
-export function LightWindow({ light, on, sweeping }: { light: Light | null; on: boolean; sweeping: boolean }) {
+export function LightWindow({ light, on, sweeping, showing }: {
+  light: Light | null; on: boolean; sweeping: boolean; showing: number;
+}) {
   const drag = useRef<Drag | null>(null);
   const [held, setHeld] = useState(false);
 
@@ -69,7 +71,7 @@ export function LightWindow({ light, on, sweeping }: { light: Light | null; on: 
               clipPath: `inset(0 calc((100% - ${GRIP_ROOM}px) * ${1 - at}) ${on ? 0 : 100}% 0 round 32px)`,
             }}
           >
-            <Glow light={light} />
+            <Glow light={light} showing={showing} />
           </div>
           <input
             className="bright"
@@ -89,16 +91,22 @@ export function LightWindow({ light, on, sweeping }: { light: Light | null; on: 
   );
 }
 
-/** 조명이 바뀌면 앞 조명 위로 새 조명이 서서히 나타난다. */
-function Glow({ light }: { light: Light }) {
+/** 조명이 바뀌면 앞 조명 위로 새 조명이 서서히 나타난다. 연출은 본체에서 도는 동안에만 움직인다. */
+function Glow({ light, showing }: { light: Light; showing: number }) {
   const [shown, setShown] = useState<{ now: Light; before?: Light }>({ now: light });
   if (shown.now.name !== light.name) setShown({ now: light, before: shown.now });
+  const still = light.kind === '연출' && !showing;
   return [shown.before, light].map((layer) => {
     if (!layer) return null;
     const { under, glow, width = '100%', move, lines } = lookOf(layer);
     return (
       <div key={layer.name} className="glow-layer" style={{ background: under }}>
-        <div className="glow" style={{ width, background: glow, animation: layer === light ? move : 'none' }} />
+        {/* 같은 연출을 다시 누르면 key가 바뀌어 움직임이 처음부터 돈다. */}
+        <div
+          key={layer === light ? showing : 0}
+          className="glow"
+          style={{ width, background: glow, animation: layer === light && !still ? move : 'none' }}
+        />
         {lines && <div className="glow-lines" style={{ background: lines }} />}
       </div>
     );

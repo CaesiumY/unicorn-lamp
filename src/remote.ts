@@ -1,8 +1,9 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
 import type { Command } from './device/queue.ts';
-import { brightCommand, lightCommand, type BasicLight, type Light } from './light/light.ts';
+import { brightCommand, lightCommand, type BasicLight, type Light, type ShowName } from './light/light.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
 import { Motion } from './motion/motion.ts';
+import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
@@ -22,12 +23,15 @@ type RemoteState = {
   on: boolean;
   /** LED가 순서대로 꺼지거나 켜지는 중이면 true */
   sweeping: boolean;
+  /** 본체에서 연출이 도는 중이면 몇 번째로 튼 것인지, 아니면 0 */
+  showing: number;
 };
 
 const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
   body: 'off', stand: 'off', failed: null, standAnswered: false, light: loadLastLight(), on: loadPower(), sweeping: false,
+  showing: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -50,14 +54,16 @@ const GADGETS = Object.keys(devices) as Gadget[];
 
 const motion = new Motion(() => {
   for (const device of Object.values(devices)) device.dropWaiting();
-  update({ sweeping: false });
+  update({ sweeping: false, showing: 0 });
 });
 
 /** 그 기기에 켜질 조명. */
 const lightOf = (_gadget: Gadget) => state.light;
 
-/** 그 기기를 앱의 지금 상태로 맞춘다. */
+/** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
 function sync(gadget: Gadget) {
+  // 남은 순서가 마지막 모습을 덮지 않게 한다.
+  if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
   if (!state.on) paint(gadget, BLACK);
   else if (light) devices[gadget].send(lightCommand(light));
@@ -97,6 +103,25 @@ function sweepTo(on: boolean) {
   }));
 }
 
+let shows = 0;
+
+/** 본체에서 연출을 처음부터 돌린다. 베이스는 마지막 색으로 바로 켠다. */
+function perform(name: ShowName) {
+  motion.play(show(name, {
+    start(color) {
+      update({ showing: ++shows });
+      paint('body', color);
+      sync('stand');
+    },
+    change(led, color) {
+      if (state.showing) devices.body.send(ledCommand(led, color));
+    },
+    end() {
+      if (state.showing) sync('body');
+    },
+  }));
+}
+
 /** 화면이 하는 요청은 모두 여기로 온다. 화면은 명령의 바이트를 모른다. */
 export const remote = {
   subscribe(listener: () => void) {
@@ -132,7 +157,8 @@ export const remote = {
     update({ light });
     saveLastLight(light);
     setPower(true);
-    syncAll();
+    if (light.kind === '연출') perform(light.name);
+    else syncAll();
   },
 
   /** 발부터 머리까지 끈다. 연결은 남는다. */

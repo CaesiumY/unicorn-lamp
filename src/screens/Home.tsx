@@ -8,9 +8,9 @@ import { openScreen } from './navigation.ts';
 
 const LISTS = Object.entries(BASIC_LIGHTS);
 
-type Props = { light: Light | null; on: boolean; sweeping: boolean; standOn: boolean };
+type Props = { light: Light | null; on: boolean; sweeping: boolean; showing: number; standOn: boolean };
 
-export function Home({ light, on, sweeping, standOn }: Props) {
+export function Home({ light, on, sweeping, showing, standOn }: Props) {
   return (
     <main className="screen">
       <div className="top">
@@ -34,7 +34,7 @@ export function Home({ light, on, sweeping, standOn }: Props) {
           </Button>
         )}
       </div>
-      <LightWindow light={light} on={on} sweeping={sweeping} />
+      <LightWindow light={light} on={on} sweeping={sweeping} showing={showing} />
       <Tabs.Root className="lights" defaultValue={light?.kind ?? LISTS[0][0]}>
         <Tabs.List className="tabs" aria-label="조명 목록">
           {LISTS.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
