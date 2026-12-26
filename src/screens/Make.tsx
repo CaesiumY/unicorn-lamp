@@ -1,6 +1,6 @@
 import { Button } from '@base-ui/react/button';
 import { useEffect, useRef, useState } from 'react';
-import { BASIC_LIGHTS, canRise, COLORS, EFFECT_NAMES, MIXES, oneColorName, TARGETS, type Effect, type Light, type Mix } from '../light/light.ts';
+import { BASIC_LIGHTS, canRise, COLORS, EFFECT_NAMES, MIXES, oneColorName, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { DeleteButton } from './DeleteButton.tsx';
 import { LightWindow } from './LightWindow.tsx';
@@ -13,7 +13,7 @@ const MIX_LIGHTS = BASIC_LIGHTS['여러 색'].filter((light) => light.kind === '
 
 /** 화면에서 고른 것. 종류를 바꿔도 다른 종류에서 고른 것이 남는다. */
 type Form = Pick<Light, 'speed' | 'direction' | 'bright' | 'target'> & {
-  kind: Light['kind'];
+  kind: (typeof KINDS)[number];
   color: string;
   effect: Effect;
   mix: Mix;
@@ -26,13 +26,13 @@ const colorName = (color: string) => Object.entries(COLORS).find(([, hex]) => he
 const autoName = ({ kind, color, effect, mix }: Form) =>
   kind === '한 가지 색' ? oneColorName(colorName(color) ?? '내 색', effect) : MIXES[mix].name;
 
-function lightFrom(form: Form): Light {
+function lightFrom(form: Form): MadeLight {
   const { kind, color, effect, mix, speed, direction, bright, target, typed } = form;
   const common = { name: typed.trim() || autoName(form), speed, direction, bright, target };
   return kind === '한 가지 색' ? { ...common, kind, color, effect } : { ...common, kind, mix };
 }
 
-function startForm(editing?: Light): Form {
+function startForm(editing?: MadeLight): Form {
   const fresh: Form = {
     kind: '한 가지 색', color: COLORS.블루, effect: '브리딩', mix: 1,
     speed: 88, direction: 0, bright: remote.getState().light?.bright ?? 80, target: '함께', typed: '',
@@ -44,7 +44,7 @@ function startForm(editing?: Light): Form {
 }
 
 /** editing을 주면 그 조명을 고친다. 기본 조명이면 내 조명에 새로 저장한다. */
-export function Make({ editing, onSaved }: { editing?: Light; onSaved: () => void }) {
+export function Make({ editing, onSaved }: { editing?: MadeLight; onSaved: () => void }) {
   const [form, setForm] = useState(() => startForm(editing));
   // 저장하면 켜진 조명과 목록이 바뀌므로, 열 때의 것을 붙잡아 둔다.
   const [{ id, first, last }] = useState(() => {

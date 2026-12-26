@@ -1,7 +1,8 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
-import { changeCommands, lightCommand, type BasicLight, type Light, type SavedLight } from './light/light.ts';
+import { changeCommands, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
+import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
 import { loadGadgets, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
@@ -31,6 +32,8 @@ type RemoteState = {
   on: boolean;
   /** LED가 순서대로 꺼지거나 켜지는 중이면 true */
   sweeping: boolean;
+  /** 본체에서 연출이 도는 중이면 몇 번째로 튼 것인지, 아니면 0 */
+  showing: number;
 };
 
 const GADGETS: Gadget[] = ['body', 'stand'];
@@ -38,7 +41,7 @@ const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
   body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
-  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false,
+  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -71,7 +74,7 @@ function follow(gadget: Gadget) {
 
 const motion = new Motion(() => {
   for (const device of Object.values(devices)) device.dropWaiting();
-  update({ sweeping: false });
+  update({ sweeping: false, showing: 0 });
 });
 
 const covers = ({ target }: Light, gadget: Gadget) =>
@@ -88,8 +91,10 @@ const lightOf = (gadget: Gadget) => (isPreviewing(gadget) ? state.draft : keptLi
 /** 꺼 둔 채 조명을 만들면, 그 조명이 갈 기기만 잠시 켜진다. */
 const isLit = (gadget: Gadget) => state.on || isPreviewing(gadget);
 
-/** 그 기기를 앱의 지금 상태로 맞춘다. */
+/** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
 function sync(gadget: Gadget) {
+  // 남은 순서가 마지막 모습을 덮지 않게 한다.
+  if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
   if (!isLit(gadget)) paint(gadget, BLACK);
   else if (light) devices[gadget].send(lightCommand(light));
@@ -152,6 +157,25 @@ function sweepTo(on: boolean) {
     end() {
       syncAll();
       update({ sweeping: false });
+    },
+  }));
+}
+
+let shows = 0;
+
+/** 본체에서 연출을 처음부터 돌린다. 베이스는 마지막 색으로 바로 켠다. */
+function perform(name: ShowName) {
+  motion.play(show(name, {
+    start(color) {
+      update({ showing: ++shows });
+      paint('body', color);
+      sync('stand');
+    },
+    change(led, color) {
+      if (state.showing) devices.body.send(ledCommand(led, color));
+    },
+    end() {
+      if (state.showing) sync('body');
     },
   }));
 }
@@ -220,7 +244,13 @@ export const remote = {
   /** 조명을 켤 기기가 끊겨 있으면 연결부터 한다. 연결되면 sync가 이 조명을 켠다. */
   turnOn(picked: BasicLight | Light) {
     const light: Light = { bright: state.light?.bright ?? FIRST_BRIGHT, target: '함께', ...picked };
-    change({ ...lightsWith(light), on: true }, light);
+    const next = { ...lightsWith(light), on: true };
+    if (light.kind === '연출') {
+      update(next);
+      perform(light.name);
+    } else {
+      change(next, light);
+    }
     saveLastLight(state);
     savePower(true);
     if (state.body !== 'on') remote.connectAll();
@@ -265,7 +295,7 @@ export const remote = {
   },
 
   /** 만들거나 고친 조명을 내 조명의 place번째(0부터)에 넣고 켜 둔다. id가 같은 조명이 있으면 그것을 대신한다. */
-  save(light: Light, place: number) {
+  save(light: MadeLight, place: number) {
     const kept = { ...light, id: light.id ?? crypto.randomUUID() };
     const saved = state.saved.filter(({ id }) => id !== kept.id).toSpliced(place, 0, kept);
     change({ ...lightsWith(kept), draft: null, saved, on: true });

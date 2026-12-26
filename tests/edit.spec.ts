@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, reopenConnected, test } from './app.ts';
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const nameBox = (page: Page) => page.getByRole('textbox', { name: '조명 이름' });
@@ -53,7 +53,7 @@ test('내 조명을 고쳐 저장하면 같은 자리에 남고, 다시 열어�
     await expect(page.getByRole('button', { pressed: true })).toHaveText(['새 둘']);
   };
   await check();
-  await reopen(page);
+  await reopenConnected(page);
   await check();
   await expect.poll(async () => (await body.commands()).at(-1)).toBe('55 AA 02 0B 01 06 23 FF 38 00 00 00 1E 58 00 00 00');
 });
@@ -169,7 +169,7 @@ test('순서 바꾸기는 저장할 때 목록에 반영되고, 끝에서는 더
   await down.click();
   await press(page, '저장');
   await expect(mine(page)).toHaveText(['하나', '셋', '둘']);
-  await reopen(page);
+  await reopenConnected(page);
   await expect(title(page)).toHaveText('셋');
   await expect(mine(page)).toHaveText(['하나', '셋', '둘']);
 });
@@ -211,7 +211,7 @@ test('삭제는 한 번 더 물어보고, 지워도 고치기 전 조명이 켜�
     await expect.poll(() => body.leds()).toEqual(Array(17).fill('#2B5BFF'));
   };
   await check();
-  await reopen(page);
+  await reopenConnected(page);
   await check();
   await page.getByRole('tab', { name: '한 가지 색' }).click();
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(0);

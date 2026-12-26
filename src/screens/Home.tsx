@@ -13,6 +13,7 @@ type Props = {
   light: Light | null;
   on: boolean;
   sweeping: boolean;
+  showing: number;
   saved: SavedLight[];
   body: Link;
   stand: Link;
@@ -43,7 +44,7 @@ const STAND_STATUS: Record<Link, string> = {
   lost: '본체 연결됨',
 };
 
-export function Home({ light, on, sweeping, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
+export function Home({ light, on, sweeping, showing, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   const unlinked = body === 'on' ? null : UNLINKED[body];
   const standMissing = !unlinked && standWanted;
@@ -77,7 +78,7 @@ export function Home({ light, on, sweeping, saved, body, stand, standWanted, una
           </Button>
         )}
       </div>
-      <LightWindow light={unlinked ? null : light} on={on} sweeping={sweeping} onBright={remote.setBright} />
+      <LightWindow light={unlinked ? null : light} on={on} sweeping={sweeping} showing={showing} onBright={remote.setBright} />
       {unlinked?.action && <Button className="primary" onClick={remote.connectAll}>{unlinked.action}</Button>}
       <Tabs.Root className="lights" value={list ?? (light?.id ? MINE : light?.kind ?? lists[0][0])} onValueChange={onList}>
         <Tabs.List className="tabs" aria-label="조명 목록">
@@ -125,7 +126,7 @@ function LightRow({ light, on }: { light: BasicLight; on: boolean }) {
         <span className="dot" style={{ background: lookOf(light).dot }} />
         <span className="name">{light.name}</span>
       </Button>
-      {on && <Button className="edit" aria-label={`${light.name} 고치기`} onClick={() => openScreen('edit')}>고치기</Button>}
+      {on && light.kind !== '연출' && <Button className="edit" aria-label={`${light.name} 고치기`} onClick={() => openScreen('edit')}>고치기</Button>}
     </div>
   );
 }

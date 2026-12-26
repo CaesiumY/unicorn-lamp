@@ -10,7 +10,7 @@ import { Settings } from './Settings.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, saved } = state;
+  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, showing, saved } = state;
   const screen = useScreen();
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
@@ -19,8 +19,8 @@ export function App() {
   }
   if (screen === 'settings') return <Settings links={{ body, stand }} failed={failed} />;
   if (screen === 'make') return <Make onSaved={() => setList(MINE)} />;
-  // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 조명이 켜져 있는지 한 번 더 본다.
-  if (screen === 'edit' && light && on) return <Make editing={light} onSaved={() => setList(MINE)} />;
+  // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
+  if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} onSaved={() => setList(MINE)} />;
   if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} />;
   if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
   return (
@@ -28,6 +28,7 @@ export function App() {
       light={light}
       on={on}
       sweeping={sweeping}
+      showing={showing}
       saved={saved}
       body={body}
       stand={stand}

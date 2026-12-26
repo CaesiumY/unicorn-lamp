@@ -90,6 +90,7 @@ for (const [what, content, reason] of [
   ['조명 목록이 없는 파일', { version: 1 }, '백업 파일이 아니에요'],
   ['더 새 버전의 파일', { version: 2, lights: [LIGHT] }, '앱보다 새 버전의 파일이에요'],
   ['하나가 잘못된 파일', fileOf(LIGHT, { ...LIGHT, bright: 0 }), '읽을 수 없는 조명이 있어요'],
+  ['연출이 든 파일', fileOf({ ...LIGHT, name: 'NT-D', kind: '연출' }), '읽을 수 없는 조명이 있어요'],
 ] as const) {
   test(`${what}은 이유를 알리고 아무것도 바꾸지 않는다`, async ({ page }) => {
     await openConnected(page);
