@@ -55,6 +55,11 @@ export class Device {
     this.#queue?.push(command);
   }
 
+  /** 아직 보내지 않은 명령을 버린다. */
+  dropWaiting() {
+    this.#queue?.clear();
+  }
+
   async #open(device: BluetoothDevice) {
     const gatt = device.gatt!;
     device.addEventListener('gattserverdisconnected', this.#lose);

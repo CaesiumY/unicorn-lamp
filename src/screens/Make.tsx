@@ -64,7 +64,7 @@ export function Make() {
         <h1>조명 만들기</h1>
       </div>
       <NameField auto={autoName(form)} typed={typed} bright={bright} onType={(name) => pick({ typed: name })} />
-      <LightWindow light={light} onBright={(value) => pick({ bright: value })} />
+      <LightWindow light={light} on sweeping={false} onBright={(value) => pick({ bright: value })} />
       <Segments label="조명 종류" names={KINDS} picked={kind} onPick={(name) => pick({ kind: name })} />
       <section className="choices" aria-label="조명 모양">
         {kind === '한 가지 색' ? (

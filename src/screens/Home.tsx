@@ -10,6 +10,8 @@ const MINE = '내 조명';
 
 type Props = {
   light: Light | null;
+  on: boolean;
+  sweeping: boolean;
   saved: SavedLight[];
   standOn: boolean;
   /** 보고 있는 목록. 아직 고르지 않았으면 null */
@@ -17,7 +19,7 @@ type Props = {
   onList: (list: string) => void;
 };
 
-export function Home({ light, saved, standOn, list, onList }: Props) {
+export function Home({ light, on, sweeping, saved, standOn, list, onList }: Props) {
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   return (
     <main className="screen">
@@ -34,10 +36,15 @@ export function Home({ light, saved, standOn, list, onList }: Props) {
       <div className="now">
         <div className="now-text">
           <h1>{light ? light.name : '조명을 골라 주세요'}</h1>
-          {light && <p>밝기 {light.bright}%</p>}
+          {light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
         </div>
+        {light && (
+          <Button className="power" data-on={on ? '' : undefined} onClick={on ? remote.turnOff : remote.turnBackOn}>
+            {on ? '끄기' : '켜기'}
+          </Button>
+        )}
       </div>
-      <LightWindow light={light} onBright={remote.setBright} />
+      <LightWindow light={light} on={on} sweeping={sweeping} onBright={remote.setBright} />
       <Tabs.Root className="lights" value={list ?? (light?.id ? MINE : light?.kind ?? lists[0][0])} onValueChange={onList}>
         <Tabs.List className="tabs" aria-label="조명 목록">
           {lists.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
@@ -46,7 +53,7 @@ export function Home({ light, saved, standOn, list, onList }: Props) {
           <Tabs.Panel key={name} value={name} className="panel">
             {lights.length > 0 && <p className="count">{lights.length}개</p>}
             <div className="list">
-              {lights.map((item) => <LightRow key={idOf(item)} light={item} on={light !== null && idOf(item) === idOf(light)} />)}
+              {lights.map((item) => <LightRow key={idOf(item)} light={item} on={on && light !== null && idOf(item) === idOf(light)} />)}
               {name === MINE && (
                 <Button className="light add" onClick={() => openScreen('make')}>
                   <span className="dot">

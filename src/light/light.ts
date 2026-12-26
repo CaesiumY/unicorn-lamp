@@ -89,7 +89,7 @@ export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
 /** 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 정도는 실물을 보며 고친다. */
 const YELLOW_GREEN = 0.75;
 
-function grb(color: string) {
+export function grb(color: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   const yellowish = r >= g && g > b;
   return [yellowish ? Math.round(b + (g - b) * YELLOW_GREEN) : g, r, b];
@@ -109,16 +109,8 @@ export function lightCommand(light: Light): Command {
   return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
 }
 
-/** 17개를 모두 검게 한다. 검은색 한 가지 색 조명으로는 머리가 안 꺼진다. */
-const DARK: Command[] = [
-  [0x55, 0xaa, 0x09, 0x01, 0, 0, 0],
-  [0x55, 0xaa, 0x0a, 0x01, 1, 0, 0],
-  [0x55, 0xaa, 0x08, 0x37, ...Array(17 * 3).fill(0), EFFECTS.솔리드, 100, 100, 1, 0, 0],
-];
-
 /** 앞 조명에서 다음 조명으로 바꾸는 명령. 밝기, 속도, 방향만 다르면 그것만 보내 움직임이 처음으로 돌아가지 않게 한다. */
-export function changeCommands(from: Light | null, to: Light | null): Command[] {
-  if (!to) return from ? DARK : [];
+export function changeCommands(from: Light | null, to: Light): Command[] {
   if (!from || String(lookBytes(from)) !== String(lookBytes(to))) return [lightCommand(to)];
   return ([[0x03, 'bright'], [0x04, 'speed'], [0x05, 'direction']] as const)
     .filter(([, key]) => from[key] !== to[key])

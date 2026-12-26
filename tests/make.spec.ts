@@ -145,6 +145,38 @@ test('켜 둔 조명이 없었으면 저장하지 않고 나갈 때 머리까지
   await expect.poll(() => body.leds()).toEqual(Array(17).fill('#000000'));
 });
 
+test('꺼 둔 채 만들면 만드는 동안만 켜지고, 저장하지 않고 나가면 다시 꺼진다', async ({ page, body }) => {
+  await page.clock.install();
+  await openConnected(page);
+  await press(page, '레드 플로우');
+  await press(page, '끄기');
+  await page.clock.runFor(3000);
+  await openMake(page);
+  await page.clock.runFor(500);
+  expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
+  await press(page, '뒤로');
+  await expect(page.getByText('꺼져 있어요')).toBeVisible();
+  await page.clock.runFor(500);
+  expect(await body.leds()).toEqual(Array(17).fill('#000000'));
+});
+
+test('꺼지는 도중에 "본체만" 조명을 켜면 베이스는 마저 꺼진다', async ({ page, body, stand }) => {
+  await page.clock.install();
+  await openBothConnected(page);
+  await openMake(page);
+  await press(page, '본체만');
+  await press(page, '저장');
+  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await press(page, '레드 플로우');
+  await press(page, '끄기');
+  await page.clock.runFor(1000);
+  await page.getByRole('tab', { name: '내 조명' }).click();
+  await page.getByRole('tabpanel', { name: '내 조명' }).getByRole('button', { name: '블루 브리딩' }).click();
+  await page.clock.runFor(3000);
+  expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
+  expect(await stand.leds()).toEqual(Array(17).fill('#000000'));
+});
+
 for (const [target, picked, other] of [['본체만', '본체', '베이스'], ['베이스만', '베이스', '본체']] as const) {
   test(`"${target}"으로 저장한 조명은 ${picked}에만 켜지고 ${other}는 켜져 있던 조명 그대로다`, async ({ page, body, stand }) => {
     const [mine, theirs] = picked === '본체' ? [body, stand] : [stand, body];
