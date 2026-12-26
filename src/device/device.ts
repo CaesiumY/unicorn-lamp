@@ -116,6 +116,8 @@ export class Device {
       // 빼 달라는 것을 모르는 옛 브라우저에서는 이미 정한 기기를 또 고를 수 있다.
       if (except && device.name === except) throw new Error('이미 정한 기기');
       if (device.id === current) throw new SameDevice();
+      // 이번에 연결하지 못해도, 앞서 골랐던 기기에 저절로 다시 연결하지 않게 한다.
+      this.#device = null;
       await ready;
       stop.throwIfAborted();
       await this.#open(device, stop);

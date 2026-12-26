@@ -11,7 +11,7 @@ const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
 const NOTICE_TEXT: Record<Notice, string> = {
-  connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '지금 쓰는 기기예요',
+  connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '쓰던 기기예요',
 };
 
 type Props = {

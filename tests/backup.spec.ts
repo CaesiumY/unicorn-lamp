@@ -38,6 +38,7 @@ const LIGHT = {
 const fileOf = (...lights: unknown[]) => ({ version: 1, lights });
 
 test('내보낸 파일을 다시 불러오면 조명과 순서가 그대로다', async ({ page }) => {
+  await page.clock.install();
   await openConnected(page);
   await make(page);
   await make(page, '그린', '스택', '반대로', '본체만');
@@ -45,6 +46,7 @@ test('내보낸 파일을 다시 불러오면 조명과 순서가 그대로다',
   await press(page, '설정');
   const file = await exportFile(page);
   await expect(section(page).getByRole('button', { name: '저장했어요' })).toBeVisible();
+  await page.clock.runFor(1600);
   await expect(section(page).getByRole('button', { name: '파일로 내보내기' })).toBeVisible();
   expect(file.version).toBe(1);
   expect(file.lights.map(({ name }: { name: string }) => name)).toEqual(['블루 브리딩', '그린 스택', '트라이컬러 퍼플']);

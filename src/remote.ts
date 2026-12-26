@@ -438,13 +438,20 @@ export const remote = {
     notify(gadget, 'replacing');
     try {
       const picked = await next.choose({
-        except: namedAsOther(gadget), current: old.id ?? state.gadgets[gadget].id, ready: leaving,
+        except: namedAsOther(gadget), current: old.id, ready: leaving,
       });
       notify(gadget, null);
       if (!picked) return;
     } catch (error) {
       console.warn(error);
-      notify(gadget, error instanceof SameDevice ? 'sameDevice' : 'replaceFailed');
+      const same = error instanceof SameDevice;
+      // 끊긴 기기를 또 골랐으면 바꾸려는 것이 아니라 다시 연결하려는 것이다. 같은 기기라서 쓰던 연결에 맡긴다.
+      if (same && devices[gadget].link !== 'on') {
+        notify(gadget, null);
+        void remote.connect(gadget);
+        return;
+      }
+      notify(gadget, same ? 'sameDevice' : 'replaceFailed');
       return;
     }
     // 도는 움직임이 새 기기의 도중부터 이어지지 않게, 멈추고 마지막 모습으로 맞춘다.

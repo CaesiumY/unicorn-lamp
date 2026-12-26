@@ -79,7 +79,7 @@ export function Home(props: Props) {
       {!unlinked && unapplied && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}
       <div className="now">
         <div className="now-text">
-          <h1>{unlinked?.title ?? light?.name ?? '조명을 골라 주세요'}</h1>
+          <h1 data-name={!unlinked && light ? '' : undefined}>{unlinked?.title ?? light?.name ?? '조명을 골라 주세요'}</h1>
           {unlinked ? <p>{unlinked.help}</p> : light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
         </div>
         {!unlinked && light && (

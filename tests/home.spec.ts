@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { BLUE_BREATHING, expect, openConnected, reopenConnected, test } from './app.ts';
+import { BLUE_BREATHING, enlarge, expect, expectNothingHidden, LARGE_TEXT, openConnected, reopenConnected, test } from './app.ts';
 
 const lightWindow = (page: Page) => page.locator('.window');
 
@@ -120,3 +120,26 @@ test.describe('움직임 줄이기를 켜면', () => {
     await expect.poll(() => moving(page)).toBe(0);
   });
 });
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 안내 제목과 타이머가 잘리지 않는다`, async ({ page }) => {
+    await openConnected(page);
+    await page.reload();
+    await enlarge(page, large);
+    const title = page.getByRole('heading', { level: 1 });
+    const whole = () => title.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    await expect(title).toHaveText('본체를 연결해 주세요');
+    expect(await whole()).toBe(true);
+    await page.getByRole('button', { name: '연결하기' }).click();
+    await expect(title).toHaveText('조명을 골라 주세요');
+    expect(await whole()).toBe(true);
+    await page.getByRole('button', { name: '타이머' }).click();
+    await page.getByRole('button', { name: '2시간' }).click();
+    await expectNothingHidden(page);
+    for (const button of await page.locator('.minutes button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(large[1].width);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

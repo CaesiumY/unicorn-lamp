@@ -238,3 +238,24 @@ for (const large of LARGE_TEXT) {
     await expectNothingHidden(page);
   });
 }
+
+test('다시 고른 기기에 연결하지 못하면, 돌아와도 앞서 고른 기기에 연결하지 않는다', async ({ page, body, stand }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await press(page, '연결하기');
+  await expect(title(page)).toHaveText('본체가 빨갛게 켜졌나요?');
+  await body.set({ refusals: 99 });
+  await body.drop();
+  await expect(title(page)).toHaveText('다시 연결하는 중');
+  await page.clock.runFor(70_000);
+  await willPick(page, '베이스');
+  await stand.set({ refusals: 1 });
+  await press(page, '연결하기');
+  await expect(page.getByRole('alert')).toContainText('연결하지 못했어요');
+  const before = (await body.attempts()).length;
+  await body.set({ refusals: 0 });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.clock.runFor(1000);
+  expect(await body.attempts()).toHaveLength(before);
+  await expect(page.getByRole('alert')).toContainText('연결하지 못했어요');
+});

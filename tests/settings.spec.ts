@@ -76,7 +76,7 @@ test('바꾸는 동안에는 맞바꿀 수 없고, 연결되면 다시 할 수 �
 test('지금 쓰는 기기를 또 고르면 알리고 끊지 않는다', async ({ page, body }) => {
   await openSettings(page);
   await press(page, '본체 바꾸기');
-  await expect(row(page, '본체')).toHaveText('지금 쓰는 기기예요');
+  await expect(row(page, '본체')).toHaveText('쓰던 기기예요');
   expect(await body.state()).toMatchObject({ connected: true });
 });
 
@@ -172,7 +172,7 @@ test('베이스를 미뤘어도 본체를 바꿀 때 아는 이름의 베이스�
   // 고르는 창에 본체만 나오므로 쓰던 본체를 고르게 된다.
   await willPick(page, '베이스');
   await press(page, '본체 바꾸기');
-  await expect(row(page, '본체')).toHaveText('지금 쓰는 기기예요');
+  await expect(row(page, '본체')).toHaveText('쓰던 기기예요');
   expect((await body.state()).connected).toBe(true);
   expect(await stand.attempts()).toEqual([]);
 });
@@ -262,6 +262,7 @@ test.describe('시계를 멈추고', () => {
 
 for (const large of LARGE_TEXT) {
   test(`${large[0]} 설정의 글이 버튼에 가리지 않는다`, async ({ page, body, stand, newBody }) => {
+    await page.clock.install();
     await openBothConnected(page);
     await enlarge(page, large);
     await press(page, '설정');
@@ -282,6 +283,8 @@ for (const large of LARGE_TEXT) {
       await press(page, answer);
       await expectNothingHidden(page);
     }
+    // 저장했다는 말은 잠깐만 보여서, 시계를 멈추고 잰다.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await press(page, '파일로 내보내기');
     await expect(page.getByRole('button', { name: '저장했어요' })).toBeVisible();
     await expectNothingHidden(page);
@@ -303,4 +306,46 @@ test('연결하지 못한 뒤 저절로 다시 연결하거나 끊으면 지금 
   await expect(row(page, '본체')).toHaveText('다시 연결하는 중');
   await press(page, '본체 연결 끊기');
   await expect(row(page, '본체')).toHaveText('연결 안 됨');
+});
+
+test('끊긴 본체를 바꾸기로 다시 고르면 그 본체에 다시 연결한다', async ({ page, body }) => {
+  await openSettings(page);
+  await body.set({ refusals: 1 });
+  await body.drop();
+  await expect(row(page, '본체')).toHaveText('다시 연결하는 중');
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('연결됨');
+  await expect.poll(() => body.leds()).toEqual(RED);
+
+  await press(page, '본체 연결 끊기');
+  await expect(row(page, '본체')).toHaveText('연결 안 됨');
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('연결됨');
+  expect((await body.state()).connected).toBe(true);
+});
+
+test('보통 글자에서는 어떤 상태든 버튼이 이름과 같은 줄에 있다', async ({ page, body, newBody }) => {
+  await openSettings(page);
+  const inLine = async (text: string) => {
+    await expect(row(page, '본체')).toHaveText(text);
+    const gadget = page.locator('.gadget').first();
+    const [name, button] = [await gadget.locator('> span').boundingBox(), await gadget.getByRole('button').first().boundingBox()];
+    expect(button!.y).toBeLessThan(name!.y + name!.height);
+  };
+  await inLine('연결됨');
+  await press(page, '본체 바꾸기');
+  await inLine('쓰던 기기예요');
+  await newBody.setPower(true);
+  await newBody.set({ refusals: 1 });
+  await willPick(page, '새 본체');
+  await press(page, '본체 바꾸기');
+  await inLine('바꾸지 못했어요');
+  await body.set({ hangs: true });
+  await body.drop();
+  await inLine('다시 연결하는 중');
+  await press(page, '본체 연결 끊기');
+  await inLine('연결 안 됨');
+  await body.set({ hangs: false, refusals: 1 });
+  await press(page, '본체 연결');
+  await inLine('연결하지 못했어요');
 });
