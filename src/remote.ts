@@ -10,7 +10,7 @@ import { loadGadgets, saveGadgets, type SavedGadgets } from './store/gadgets.ts'
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
-import { Timer, type TimerState } from './timer/timer.ts';
+import { Timer, type OffResult, type TimerState } from './timer/timer.ts';
 
 export type Gadget = 'body' | 'stand';
 
@@ -74,16 +74,17 @@ function follow(gadget: Gadget) {
   const connected = link === 'on' && state[gadget] !== 'on';
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
-  met.add(gadget);
+  connectedThisSession.add(gadget);
   if (state.failed === gadget) update({ failed: null });
   remember({ [gadget]: { known: true, closed: false } });
-  sync(gadget);
-  // 못 껐다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
-  if (state.timer?.phase === 'failed') void timer.turnOff();
+  // 본체를 기다리던 연출이 있으면 마지막 모습으로 맞추는 대신 처음부터 보여 준다.
+  if (gadget === 'stand' || !motion.release()) sync(gadget);
+  // 다 끄지 못했다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
+  if (state.timer && ['failed', 'bodyOnly', 'standOnly'].includes(state.timer.phase)) void timer.turnOff();
 }
 
 /** 앱을 연 뒤에 연결된 적이 있는 기기 */
-const met = new Set<Gadget>();
+const connectedThisSession = new Set<Gadget>();
 
 const motion = new Motion(() => {
   for (const device of Object.values(devices)) device.dropWaiting();
@@ -157,6 +158,18 @@ function lightsWith(light: Light) {
   return { light, apart: other && state.on ? keptLightOf(other) : null };
 }
 
+/**
+ * 도는 움직임을 건너뛰고 모두 마지막 모습으로 맞춘다. 움직임이 없으면 gadgets만 맞춘다.
+ * 이어서 재생은 멈추지 않고 gadgets만 지금 조명으로 맞춘다.
+ */
+function settle(gadgets: Gadget[]) {
+  if (!state.playing && motion.stop()) syncAll();
+  else gadgets.forEach(sync);
+}
+
+/** 본체에서 볼 연출인데 본체가 끊겨 있으면 연결될 때까지 미룬다. */
+const waitsForBody = ({ kind }: BasicLight) => kind === '연출' && state.body !== 'on';
+
 function setPower(on: boolean) {
   update({ on });
   savePower(on);
@@ -201,23 +214,30 @@ function setDim(level: number) {
   });
 }
 
-/** 하던 것을 모두 그만두고 LED를 한꺼번에 끈다. 끊긴 기기에는 다시 연결해 보고, 모두 껐으면 true. */
-async function blackOut() {
-  motion.stop();
+/** 끊겨 있으면 다시 연결해서 끄고, 껐으면 true. stopped가 울리면 그만둔다. */
+async function blackOutOne(gadget: Gadget, stopped: AbortSignal) {
+  for (let tries = 0; tries < 2; tries += 1) {
+    if (!(await reconnect(gadget)) || stopped.aborted) return false;
+    if (await devices[gadget].ask(paintCommands(BLACK, lightOf(gadget)?.bright ?? FIRST_BRIGHT))) return true;
+    if (stopped.aborted) return false;
+  }
+  return false;
+}
+
+/** 하던 것을 모두 그만두고 써 온 기기의 LED를 한꺼번에 끈다. 도중에 새 요청이 오면 움직임처럼 멈춘다. */
+const blackOut = () => motion.during(async (stopped): Promise<OffResult> => {
   dim = 1;
   update({ draft: null });
   setPower(false);
-  // 직접 끊었거나 이번에 연결한 적이 없는 기기는 이 앱이 켜 둔 것이 아니다.
-  const lit = GADGETS.filter((gadget) => met.has(gadget) && !state.gadgets[gadget].closed);
-  const off = await Promise.all(lit.map(async (gadget) => {
-    for (let tries = 0; tries < 2; tries += 1) {
-      if (!(await reconnect(gadget))) return false;
-      if (await devices[gadget].ask(paintCommands(BLACK, lightOf(gadget)?.bright ?? FIRST_BRIGHT))) return true;
-    }
-    return false;
-  }));
-  return off.length > 0 && off.every(Boolean);
-}
+  const known = GADGETS.filter((gadget) => state.gadgets[gadget].known);
+  const off = await Promise.all(known.map((gadget) => blackOutOne(gadget, stopped)));
+  const missed = known.filter((_, i) => !off[i]);
+  // 직접 끊었거나 이번에 연결한 적이 없는 기기는 이 앱이 켜 둔 것이 아니라서, 못 껐어도 실패로 치지 않는다.
+  const leftOn = missed.some((gadget) => connectedThisSession.has(gadget) && !state.gadgets[gadget].closed);
+  if (leftOn || missed.length === known.length) return 'failed';
+  if (missed.length === 0) return 'done';
+  return missed[0] === 'stand' ? 'bodyOnly' : 'standOnly';
+});
 
 const timer = new Timer({
   onChange: (state) => update({ timer: state }),
@@ -266,7 +286,8 @@ export async function reconnect(gadget: Gadget) {
 async function recall(gadget: Gadget) {
   const { known, closed } = state.gadgets[gadget];
   if (!(await devices[gadget].recall(known && !closed))) return;
-  remember({ [gadget]: { known: true, closed } });
+  // 찾는 사이에 사용자가 끊었을 수 있어서 closed는 지금 것을 쓴다.
+  remember({ [gadget]: { ...state.gadgets[gadget], known: true } });
   await reconnect(gadget);
 }
 
@@ -308,7 +329,9 @@ export const remote = {
 
   disconnect(gadget: Gadget) {
     remember({ [gadget]: { known: true, closed: true } });
-    devices[gadget].disconnect();
+    // LED가 섞인 채로 남지 않게 한다. 섞이지 않았으면 다시 보내지 않아야 조명이 처음부터 다시 움직이지 않는다.
+    if (state.sweeping || state.showing) settle([gadget]);
+    void devices[gadget].disconnect();
   },
 
   postponeStand() {
@@ -317,7 +340,11 @@ export const remote = {
   },
 
   turnOn(picked: BasicLight | Light) {
-    motion.play(begin(picked, motion.stop()));
+    const mixed = motion.stop();
+    const held = waitsForBody(picked);
+    motion.play(begin(picked, mixed), held);
+    // 기다리는 동안 베이스는 먼저 켜 둔다.
+    if (held) sync('stand');
     connectForLight();
   },
 
@@ -328,11 +355,12 @@ export const remote = {
     const first = Math.max(0, lights.findIndex((item) => light && idOf(item) === idOf(light)));
     let mixed = motion.stop();
     update({ playing: true });
-    motion.play(playlist([...lights.slice(first), ...lights.slice(0, first)], (next) => {
+    const inOrder = [...lights.slice(first), ...lights.slice(0, first)];
+    motion.play(playlist(inOrder, (next) => {
       const steps = begin(next, mixed);
       mixed = false;
       return steps;
-    }, () => state.playing));
+    }, () => state.playing), waitsForBody(inOrder[0]));
     connectForLight();
   },
 
@@ -346,9 +374,7 @@ export const remote = {
   reapply() {
     const missed = GADGETS.filter((gadget) => state.unapplied[gadget]);
     update({ unapplied: { body: false, stand: false } });
-    // 켜지거나 꺼지는 도중이면 남은 순서를 건너뛰고 모두 마지막 모습으로 맞춘다. 이어서 재생은 멈추지 않는다.
-    if (!state.playing && motion.stop()) syncAll();
-    else missed.forEach(sync);
+    settle(missed);
   },
 
   /** 발부터 머리까지 끈다. 연결은 남는다. */
@@ -374,7 +400,7 @@ export const remote = {
   /** 타이머가 끄지 못한 불을 다시 끈다. */
   async retryTimerOff() {
     // 모두 직접 끊었으면 연결부터 해야 끌 수 있다.
-    if (GADGETS.every((gadget) => state.gadgets[gadget].closed || !met.has(gadget))) await remote.connect('body');
+    if (GADGETS.every((gadget) => state.gadgets[gadget].closed || !connectedThisSession.has(gadget))) await remote.connect('body');
     await timer.turnOff();
   },
 

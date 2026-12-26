@@ -22,6 +22,8 @@ export type FakeOptions = {
   remembers: boolean;
   /** 앱을 처음 열 때 이미 허락돼 있는 기기. 고르는 창에서 고른 기기는 저절로 더해지고, 새로고침해도 남는다. */
   remembered: GadgetName[];
+  /** 허락해 둔 기기를 알려 주는 데 걸리는 시간(ms) */
+  recallMs: number;
   /** true면 사용자가 고르는 창을 그냥 닫는다. */
   cancelsChooser: boolean;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
@@ -245,7 +247,10 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
       return gadgets[found];
     },
     ...(options.remembers && {
-      async getDevices() { return [...remembered()].map((key) => gadgets[key]); },
+      async getDevices() {
+        if (options.recallMs) await new Promise((resolve) => { setTimeout(resolve, options.recallMs); });
+        return [...remembered()].map((key) => gadgets[key]);
+      },
     }),
   };
   if (!options.remembers) {

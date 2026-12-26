@@ -8,7 +8,7 @@ import {
 export { expect, UNKNOWN_COLOR };
 
 const DEFAULTS: FakeOptions = {
-  supported: true, remembers: false, remembered: [], cancelsChooser: false, gadgets: {},
+  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, gadgets: {},
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */

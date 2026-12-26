@@ -7,7 +7,8 @@ function download(name: string, content: string) {
   link.href = URL.createObjectURL(new Blob([content], { type: 'application/json' }));
   link.download = name;
   link.click();
-  URL.revokeObjectURL(link.href);
+  // 안드로이드 Chrome은 누른 뒤에야 내용을 읽으므로, 바로 치우면 내려받기가 실패할 수 있다.
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
 export function Backup() {

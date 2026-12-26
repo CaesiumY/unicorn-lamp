@@ -10,6 +10,8 @@ const FADING = 10;
 const ENDED = {
   ending: { title: '불을 끄는 중', help: '' },
   done: { title: '불을 껐어요', help: '' },
+  bodyOnly: { title: '본체 불을 껐어요', help: '베이스는 연결되어 있지 않아요' },
+  standOnly: { title: '베이스 불을 껐어요', help: '본체는 연결되어 있지 않아요' },
   failed: { title: '불을 끄지 못했어요', help: '전원을 확인하고 다시 눌러 주세요' },
 };
 

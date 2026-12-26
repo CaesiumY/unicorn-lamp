@@ -1,5 +1,5 @@
 import { Button } from '@base-ui/react/button';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BASIC_LIGHTS, canRise, COLORS, EFFECT_NAMES, MIXES, oneColorName, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { DeleteButton } from './DeleteButton.tsx';
@@ -43,8 +43,15 @@ function startForm(editing?: MadeLight): Form {
   return { ...form, typed: editing.name === autoName(form) ? '' : editing.name };
 }
 
+type Props = {
+  editing?: MadeLight;
+  /** 고르는 조명이 실물에 켜져 있으면 true. 타이머가 끄면 다시 고를 때까지 false */
+  on: boolean;
+  onSaved: () => void;
+};
+
 /** editing을 주면 그 조명을 고친다. 기본 조명이면 내 조명에 새로 저장한다. */
-export function Make({ editing, onSaved }: { editing?: MadeLight; onSaved: () => void }) {
+export function Make({ editing, on, onSaved }: Props) {
   const [form, setForm] = useState(() => startForm(editing));
   // 저장하면 켜진 조명과 목록이 바뀌므로, 열 때의 것을 붙잡아 둔다.
   const [{ id, first, last }] = useState(() => {
@@ -59,7 +66,8 @@ export function Make({ editing, onSaved }: { editing?: MadeLight; onSaved: () =>
   const light = lightFrom(form);
   const { kind, color, effect, mix, speed, direction, bright, target, typed } = form;
 
-  useEffect(() => remote.preview(lightFrom(form)), [form]);
+  // 꺼진 빛 창이 먼저 비치지 않게, 화면이 그려지기 전에 켠다.
+  useLayoutEffect(() => remote.preview(lightFrom(form)), [form]);
   // 뒤로 버튼이든 휴대폰의 뒤로 가기든, 화면을 떠나면 만들기 전 조명으로 돌아간다. 저장했으면 돌아갈 것이 없다.
   useEffect(() => remote.stopPreview, []);
 
@@ -93,8 +101,8 @@ export function Make({ editing, onSaved }: { editing?: MadeLight; onSaved: () =>
           </>
         )}
       </div>
-      <NameField auto={autoName(form)} typed={typed} bright={bright} place={place === first ? null : place + 1} onType={(name) => pick({ typed: name })} />
-      <LightWindow light={light} on sweeping={false} onBright={(value) => pick({ bright: value })} />
+      <NameField auto={autoName(form)} typed={typed} bright={on ? bright : null} place={place === first ? null : place + 1} onType={(name) => pick({ typed: name })} />
+      <LightWindow light={light} on={on} sweeping={false} onBright={(value) => pick({ bright: value })} />
       <Segments label="조명 종류" names={KINDS} picked={kind} onPick={(name) => pick({ kind: name })} />
       <section className="choices" aria-label="조명 모양">
         {kind === '한 가지 색' ? (
@@ -163,7 +171,8 @@ function Move({ label, arrow, disabled, onMove }: { label: string; arrow: string
 function NameField({ auto, typed, bright, place, onType }: {
   auto: string;
   typed: string;
-  bright: number;
+  /** 꺼져 있으면 null */
+  bright: number | null;
   /** 순서를 옮겼으면 저장할 때 놓일 자리(1부터) */
   place: number | null;
   onType: (name: string) => void;
@@ -183,7 +192,7 @@ function NameField({ auto, typed, bright, place, onType }: {
         }}
         onBlur={() => setEmptied(false)}
       />
-      <p aria-live="polite">밝기 {bright}%{place && <>, <span>목록에서 {place}번째</span></>}</p>
+      <p aria-live="polite">{bright === null ? '꺼져 있어요' : `밝기 ${bright}%`}{place && <>, <span>목록에서 {place}번째</span></>}</p>
     </div>
   );
 }

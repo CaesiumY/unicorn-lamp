@@ -12,8 +12,10 @@ import { TimerRun } from './TimerRun.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, showing, playing, timer, saved } = state;
+  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, showing, playing, timer, saved, draft } = state;
   const screen = useScreen();
+  // 꺼 둔 채로도 만드는 동안에는 켜진다. 타이머가 끄면 만들던 것도 꺼진다.
+  const making = on || draft !== null;
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
   if (!canUseBluetooth()) {
@@ -30,9 +32,9 @@ export function App() {
 
   function beneath() {
     if (screen === 'settings') return <Settings links={{ body, stand }} failed={failed} />;
-    if (screen === 'make') return <Make onSaved={() => setList(MINE)} />;
+    if (screen === 'make') return <Make on={making} onSaved={() => setList(MINE)} />;
     // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
-    if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} onSaved={() => setList(MINE)} />;
+    if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} on={making} onSaved={() => setList(MINE)} />;
     if (screen === 'timer') return <TimerPick />;
     if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} />;
     if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;

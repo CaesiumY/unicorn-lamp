@@ -201,6 +201,53 @@ test('타이머가 늦게 깨어도 끄기가 늘어지지 않는다', async ({ 
   expect(await body.leds()).toEqual(DARK);
 });
 
+test('끄기를 누르고 바로 화면이 꺼져 타이머가 1초에 한 번만 깨도 곧 모두 꺼진다', async ({ page, body, stand }) => {
+  await lit(page, '블루 브리딩', openBothConnected);
+  await press(page, '끄기');
+  for (let i = 0; i < 6; i += 1) await page.clock.fastForward(1000);
+  for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(DARK);
+});
+
+for (const [name, to] of [['끄기', '#000000'], ['켜기', '#2B5BFF']]) {
+  test(`${name} 도중에 베이스 연결을 끊으면 둘 다 마지막 모습으로 맞춘 뒤 끊는다`, async ({ page, body, stand }) => {
+    await lit(page, '블루 브리딩', openBothConnected);
+    if (name === '켜기') {
+      await press(page, '끄기');
+      await page.clock.runFor(2500);
+    }
+    await press(page, name);
+    await page.clock.runFor(700);
+    await press(page, '설정');
+    await press(page, '베이스 연결 끊기');
+    await page.clock.runFor(500);
+    for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(Array(17).fill(to));
+    expect((await stand.state()).connected).toBe(false);
+    await expect(page.getByRole('button', { name: '베이스 연결', exact: true })).toBeVisible();
+  });
+}
+
+test('보내기가 끝나지 않는 기기도 연결 끊기를 누르면 곧 끊긴다', async ({ page, body }) => {
+  await lit(page);
+  await body.set({ stalls: true });
+  await press(page, '끄기');
+  await press(page, '설정');
+  await press(page, '본체 연결 끊기');
+  await page.clock.runFor(600);
+  expect((await body.state()).connected).toBe(false);
+});
+
+test('LED를 따로 바꾸는 상태를 여는 두 명령 뒤에는 50ms씩 쉰다', async ({ page, body }) => {
+  await lit(page);
+  await body.forget();
+  await press(page, '끄기');
+  await page.clock.runFor(300);
+  const received = (await body.received()).slice(0, 3);
+  expect(received.map(({ hex }) => hex.slice(6, 8))).toEqual(['09', '0A', '08']);
+  const [open, ready, frame] = received.map(({ at }) => at);
+  expect(ready - open).toBeGreaterThanOrEqual(50);
+  expect(frame - ready).toBeGreaterThanOrEqual(50);
+});
+
 test('빛 창은 아래에서 위로 꺼지고 위에서 아래로 켜진다', async ({ page }) => {
   await openConnected(page);
   await press(page, '블루 브리딩');

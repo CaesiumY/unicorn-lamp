@@ -51,7 +51,7 @@ for (const { name, first, last, rows } of [
     await expect(page.getByRole('button', { pressed: true })).toHaveText([name]);
     await expect(page.getByRole('button', { name: /고치기/ })).toHaveCount(0);
 
-    await page.clock.runFor(90);
+    await page.clock.runFor(140);
     expect(await body.leds()).toEqual(all(first));
     expect(await stand.leds()).toEqual(all(last));
 
@@ -125,7 +125,7 @@ test('같은 연출을 다시 누르면 처음부터 다시 보여 준다', asyn
   await body.forget();
   await press(page, 'NT-D');
   expect(await startedAt()).toBeGreaterThan(before);
-  await page.clock.runFor(90);
+  await page.clock.runFor(140);
   expect(await body.leds()).toEqual(all('#000000'));
   await page.clock.runFor(4000);
   expect(inRows(reached(await body.commands(), RED), CHEST_OUTWARD)).toEqual(sorted(CHEST_OUTWARD));
@@ -176,4 +176,48 @@ test('다시 열면 연출을 되풀이하지 않고 마지막 모습으로 켠�
   await page.clock.runFor(4000);
   expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);
   expect(await page.locator('.window .glow').evaluate((glow) => getComputedStyle(glow).animationName)).toBe('none');
+});
+
+for (const how of ['연출을 누르면', '이어서 재생을 누르면']) {
+  test(`본체가 끊겨 있을 때 ${how} 연결한 뒤 처음부터 보여 준다`, async ({ page, body, stand }) => {
+    await openShows(page, openBothConnected);
+    await body.set({ hangs: true });
+    await body.drop();
+    await body.forget();
+    await press(page, how === '연출을 누르면' ? 'NT-D' : '이어서 재생');
+    await page.clock.runFor(5000);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('다시 연결하는 중');
+    await body.set({ hangs: false });
+    await page.clock.runFor(150);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('NT-D');
+    expect(await body.leds()).toEqual(all('#000000'));
+    await page.clock.runFor(3000);
+    expect(inRows(reached(await body.commands(), RED), CHEST_OUTWARD)).toEqual(sorted(CHEST_OUTWARD));
+    for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(RED));
+  });
+}
+
+test('연결을 기다리는 연출은 다른 조명을 누르면 취소된다', async ({ page, body }) => {
+  await openShows(page);
+  await body.set({ hangs: true });
+  await body.drop();
+  await body.forget();
+  await press(page, 'NT-D');
+  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await press(page, '레드 플로우');
+  await body.set({ hangs: false });
+  await page.clock.runFor(5000);
+  expect((await body.commands()).slice(1)).toEqual([RED_FLOW]);
+});
+
+test('연출 도중에 본체 연결을 끊으면 마지막 모습으로 맞춘 뒤 끊는다', async ({ page, body, stand }) => {
+  await openShows(page, openBothConnected);
+  await press(page, 'NT-D');
+  await page.clock.runFor(1000);
+  await press(page, '설정');
+  await press(page, '본체 연결 끊기');
+  await page.clock.runFor(500);
+  for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(RED));
+  expect((await body.state()).connected).toBe(false);
+  expect((await stand.state()).connected).toBe(true);
 });

@@ -81,6 +81,22 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
   });
 });
 
+test.describe('허락해 둔 기기를 찾는 데 오래 걸려도', () => {
+  test.use({ fake: { remembers: true, recallMs: 2000 } });
+  test('그사이 직접 끊은 본체에는 연결하지 않는다', async ({ page, body }) => {
+    await openConnected(page);
+    await stopClock(page);
+    await page.reload();
+    await button(page, '설정').click();
+    await button(page, '본체 연결 끊기').click();
+    await page.clock.runFor(5_000);
+    expect(await body.attempts()).toEqual([]);
+    await page.reload();
+    await page.clock.runFor(5_000);
+    expect(await body.attempts()).toEqual([]);
+  });
+});
+
 test.describe('앱에는 기록이 없어도 휴대폰이 허락해 둔 본체는', () => {
   test.use({ fake: { remembers: true, remembered: ['본체'] } });
   test('저절로 연결된다', async ({ page }) => {
@@ -366,7 +382,7 @@ test('베이스만 끊긴 채 베이스에만 켜는 조명을 누르면 베이�
   await button(page, '조명 만들기').click();
   await button(page, '베이스만').click();
   await button(page, '저장').click();
-  await page.clock.runFor(100);
+  await page.clock.runFor(200);
   await stand.drop();
   for (const gadget of [body, stand]) await gadget.forget();
   await button(page, '블루 브리딩').click();

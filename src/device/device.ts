@@ -9,6 +9,8 @@ const HELLO: Command = [0x55, 0xaa, 0x01, 0x01, 0, 0, 0];
 
 // 꺼진 기기에 연결하면 30초 넘게 끝나지 않기도 한다.
 const CONNECT_MS = 10_000;
+// 직접 끊을 때 남은 명령을 마저 보내는 시간.
+const LAST_WORDS_MS = 500;
 const SIGNAL_MS = 10_000;
 const RETRY_GAPS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
 
@@ -103,8 +105,10 @@ export class Device {
     return this.#try(this.#device);
   }
 
-  /** 끊고, 하던 시도와 남은 시도도 그만둔다. */
-  disconnect() {
+  /** 줄 선 명령을 잠깐만 마저 보낸 뒤 끊고, 하던 시도와 남은 시도도 그만둔다. */
+  async disconnect() {
+    const sending = this.#queue?.sending;
+    if (sending) await within(LAST_WORDS_MS, sending).catch(() => {});
     clearTimeout(this.#timer);
     this.#gaps = [];
     this.#stop.abort();

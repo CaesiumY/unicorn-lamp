@@ -3,9 +3,12 @@ import { QuietSound } from './quiet-sound.ts';
 const FADE_MS = 10_000;
 const FADE_STEP_MS = 200;
 
+/** 모두 껐음, 연결된 쪽만 껐음, 끄지 못했음 */
+export type OffResult = 'done' | 'bodyOnly' | 'standOnly' | 'failed';
+
 export type TimerState = {
-  /** 가는 중, 끄는 중, 껐음, 끄지 못했음 */
-  phase: 'running' | 'ending' | 'done' | 'failed';
+  /** 가는 중, 끄는 중, 끝난 뒤의 결과 */
+  phase: 'running' | 'ending' | OffResult;
   /** 끝나는 시각(ms) */
   end: number;
   /** 남은 시간(초) */
@@ -18,8 +21,8 @@ type Hooks = {
   onChange: (state: TimerState | null) => void;
   /** 밝기를 원래의 몇 배로 보일지. 1이면 원래 밝기 */
   dim: (level: number) => void;
-  /** 불을 끄고, 꺼졌는지 알려 준다. */
-  turnOff: () => Promise<boolean>;
+  /** 불을 끄고, 어디까지 껐는지 알려 준다. */
+  turnOff: () => Promise<OffResult>;
 };
 
 /** 남은 시간을 늘 끝나는 시각에서 계산하는 타이머. */
@@ -54,11 +57,11 @@ export class Timer {
     clearTimeout(this.#wake);
     const ending: TimerState = { ...this.#state, phase: 'ending', left: 0 };
     this.#set(ending);
-    const off = await this.#hooks.turnOff();
+    const phase = await this.#hooks.turnOff();
     if (this.#state !== ending) return;
     // 다시 연결하는 동안에도 화면이 꺼져 있을 수 있어서, 결과가 나온 뒤에야 소리를 멈춘다.
     this.#rest();
-    this.#set({ ...ending, phase: off ? 'done' : 'failed' });
+    this.#set({ ...ending, phase });
   }
 
   #tick = () => {
