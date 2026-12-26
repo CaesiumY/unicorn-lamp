@@ -10,7 +10,7 @@ import { Settings } from './Settings.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, playing, saved } = state;
+  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, showing, playing, saved } = state;
   const screen = useScreen();
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
@@ -26,6 +26,7 @@ export function App() {
       light={light}
       on={on}
       sweeping={sweeping}
+      showing={showing}
       playing={playing}
       saved={saved}
       body={body}

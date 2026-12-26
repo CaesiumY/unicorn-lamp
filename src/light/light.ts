@@ -45,6 +45,15 @@ export const MIXES = {
 
 export type Mix = keyof typeof MIXES;
 
+/** 연출의 마지막 색과 걸리는 시간(ms). 끝나면 17개가 모두 이 색으로 남는다. */
+export const SHOWS = {
+  'NT-D': { color: '#FF2338', lasts: 2400 },
+  각성: { color: '#2BD964', lasts: 3000 },
+  '시스템 부트': { color: '#FFFFFF', lasts: 2400 },
+};
+
+export type ShowName = keyof typeof SHOWS;
+
 type Common = { name: string; speed: number; direction: 0 | 1 };
 type OneColor = Common & {
   kind: '한 가지 색';
@@ -53,9 +62,10 @@ type OneColor = Common & {
   effect: Effect;
 };
 type ManyColors = Common & { kind: '여러 색'; mix: Mix };
+type Show = Common & { kind: '연출'; name: ShowName };
 
 /** 자기 밝기가 없어서, 켜면 지금 밝기를 이어받는다. */
-export type BasicLight = OneColor | ManyColors;
+export type BasicLight = OneColor | ManyColors | Show;
 export const TARGETS = ['함께', '본체만', '베이스만'] as const;
 export type Light = BasicLight & {
   bright: number;
@@ -64,7 +74,9 @@ export type Light = BasicLight & {
   /** 내 조명에만 있다. 이름은 겹칠 수 있어서 이것으로 구별한다. */
   id?: string;
 };
-export type SavedLight = Light & { id: string };
+/** 만들어 저장할 수 있는 조명. 연출은 만들 수 없다. */
+export type MadeLight = Exclude<Light, { kind: '연출' }>;
+export type SavedLight = MadeLight & { id: string };
 
 /** 기본 조명은 이름이 겹치지 않고, 내 조명은 이름이 겹칠 수 있다. */
 export const idOf = (light: BasicLight | Light) => ('id' in light && light.id) || light.name;
@@ -87,6 +99,7 @@ export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
   ],
   '여러 색': Object.entries(MIXES).map(([mix, { name }]) =>
     ({ name, kind: '여러 색', mix: Number(mix) as Mix, ...PACE })),
+  연출: (Object.keys(SHOWS) as ShowName[]).map((name) => ({ name, kind: '연출', ...PACE })),
 };
 
 /** 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 정도는 실물을 보며 고친다. */
@@ -103,11 +116,13 @@ function lookBytes(light: Light) {
     const { color, effect } = light;
     return [1, effect === '라이즈' ? RISES[color] ?? EFFECTS.솔리드 : EFFECTS[effect], ...grb(color)];
   }
+  if (light.kind === '연출') return [1, EFFECTS.솔리드, ...grb(SHOWS[light.name].color)];
   // 투톤과 일렉트로는 여러 색이지만 명령은 한 가지 색 쪽에 있다.
   if (light.mix > 200) return [1, light.mix, ...grb(MIXES[light.mix].colors[0])];
   return [3, light.mix, 0, 0, 0];
 }
 
+/** 연출이면 마지막 모습을 켜는 명령이다. */
 export function lightCommand(light: Light): Command {
   return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
 }
@@ -136,5 +151,9 @@ export function readLight(value: unknown): Light | null {
     return known ? { ...common, kind, color, effect: known } : null;
   }
   if (kind === '여러 색' && typeof mix === 'number' && Object.hasOwn(MIXES, mix)) return { ...common, kind, mix: mix as Mix };
+  // 연출은 언제나 양쪽에 켜고, 내 조명이 될 수 없다.
+  if (kind === '연출' && Object.hasOwn(SHOWS, name)) {
+    return { name: name as ShowName, kind, speed, direction, bright, target: '함께' };
+  }
   return null;
 }

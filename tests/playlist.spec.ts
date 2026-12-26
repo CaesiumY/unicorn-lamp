@@ -259,3 +259,47 @@ test('본체가 연결되어 있지 않을 때 재생을 누르면 연결하고 
   expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
   expect((await nextLight(page)).name).toBe('화이트 솔리드');
 });
+
+test('연출도 차례로 켜고, 하나가 끝나 마지막 모습이 된 뒤에 다음으로 넘어간다', async ({ page, body, stand }) => {
+  await open(page, openBothConnected);
+  await openList(page, '연출');
+  await press(page, '이어서 재생');
+  await shows(page, 'NT-D');
+  await page.clock.runFor(1000);
+  expect(new Set(await body.leds()).size).toBeGreaterThan(1);
+  await page.clock.runFor(2000);
+  await shows(page, 'NT-D');
+  expect(await body.leds()).toEqual(RED);
+  expect((await nextLight(page)).name).toBe('각성');
+  await page.clock.runFor(1500);
+  expect(new Set(await body.leds()).size).toBeGreaterThan(1);
+  expect(await stand.leds()).toEqual(Array(17).fill('#2BD964'));
+  expect((await nextLight(page)).name).toBe('시스템 부트');
+  expect((await nextLight(page)).name).toBe('NT-D');
+});
+
+test('연출 도중에 멈추면 그 연출만 마지막 모습까지 보여 주고 끝낸다', async ({ page, body }) => {
+  await open(page);
+  await openList(page, '연출');
+  await press(page, '이어서 재생');
+  await page.clock.runFor(1000);
+  await press(page, '멈추기');
+  await expect(page.getByRole('button', { name: '이어서 재생' })).toBeVisible();
+  await page.clock.runFor(3000);
+  expect(await body.leds()).toEqual(RED);
+  await body.forget();
+  await page.clock.runFor(30_000);
+  await shows(page, 'NT-D');
+  expect(await body.commands()).toEqual([]);
+});
+
+test('연출 도중에 밝기를 바꿔도 재생이 이어지고 새 밝기로 끝난다', async ({ page, body }) => {
+  await open(page);
+  await openList(page, '연출');
+  await press(page, '이어서 재생');
+  await page.clock.runFor(1000);
+  await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
+  await page.clock.runFor(2000);
+  expect(await body.state()).toMatchObject({ leds: RED, bright: 79 });
+  expect((await nextLight(page)).name).toBe('각성');
+});

@@ -1,4 +1,4 @@
-import { MIXES, type BasicLight, type Effect, type Mix } from '../light/light.ts';
+import { MIXES, SHOWS, type BasicLight, type Effect, type Mix, type ShowName } from '../light/light.ts';
 
 type Look = {
   /** 목록에서 조명을 알아보게 하는 동그라미의 배경 */
@@ -75,6 +75,21 @@ function manyColors(mix: Mix): Look {
   };
 }
 
+const SHOW_LOOKS: Record<ShowName, Look> = {
+  'NT-D': {
+    dot: 'radial-gradient(circle, #FF2338 30%, #3D0810 78%)',
+    under: BLACK, glow: SHOWS['NT-D'].color, move: `spread ${SHOWS['NT-D'].lasts}ms ease-in-out 1`,
+  },
+  각성: {
+    dot: 'linear-gradient(90deg, #FF2338, #2BD964)',
+    under: SHOWS.각성.color, glow: SHOWS.각성.color, move: `awaken ${SHOWS.각성.lasts}ms ease-in-out 1`,
+  },
+  '시스템 부트': {
+    dot: 'linear-gradient(180deg, #FFFFFF 40%, #3A3A44)',
+    under: BLACK, glow: SHOWS['시스템 부트'].color, move: `boot ${SHOWS['시스템 부트'].lasts}ms linear 1`,
+  },
+};
+
 /** 기본 조명의 속도 88을 1배로 보고, 가장 느리면 약 3배로 늘린다. 실물의 빠르기를 재서 맞춘 것은 아니다. */
 function paced(move: string, { speed, direction }: BasicLight) {
   const slower = 1 + (88 - speed) / 44;
@@ -84,6 +99,7 @@ function paced(move: string, { speed, direction }: BasicLight) {
 
 /** 조명이 화면에서 어떻게 보이는지. 움직임의 이름은 app.css에 있다. */
 export function lookOf(light: BasicLight): Look {
+  if (light.kind === '연출') return SHOW_LOOKS[light.name];
   const look = light.kind === '한 가지 색' ? oneColor(light.color, light.effect) : manyColors(light.mix);
   return { ...look, move: look.move && paced(look.move, light) };
 }
