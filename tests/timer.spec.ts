@@ -1,14 +1,12 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openBothConnected, openConnected, press, test } from './app.ts';
 
 const DARK = Array(17).fill('#000000');
 const MINUTE = 60_000;
 const RED_FLOW = /^55 AA 02 0B 01 05 23 FF 38 00 00 00 (..) 58 00 00 00$/;
-const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const left = (page: Page) => page.getByRole('timer');
-const press = (page: Page, name: string) => button(page, name).click();
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
 
 /** 끝난 화면의 큰 글자. */

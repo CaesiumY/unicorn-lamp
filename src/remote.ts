@@ -1,6 +1,6 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
-import { changeCommands, idOf, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
+import { changeCommands, FIRST_BRIGHT, idOf, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
@@ -43,7 +43,6 @@ type RemoteState = {
 };
 
 const GADGETS: Gadget[] = ['body', 'stand'];
-const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
   body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
@@ -279,7 +278,7 @@ function begin(picked: BasicLight | Light, mixed: boolean) {
  * 고르는 창 없이 지금 다시 연결해 보고, 연결됐는지 알려 준다.
  * 사용자가 직접 끊었거나 휴대폰이 기억하지 못하는 기기면 시도하지 않고 false.
  */
-export async function reconnect(gadget: Gadget) {
+async function reconnect(gadget: Gadget) {
   return !state.gadgets[gadget].closed && devices[gadget].reconnect();
 }
 
@@ -348,7 +347,7 @@ export const remote = {
     connectForLight();
   },
 
-  /** 목록을 차례로 켠다. 지금 조명이 목록에 있으면 거기서부터, 없으면 맨 위부터. */
+  /** 목록을 이어서 재생한다. 지금 조명이 목록에 있으면 거기서부터, 없으면 맨 위부터. */
   play(lights: BasicLight[]) {
     if (lights.length === 0) return;
     const { light } = state;

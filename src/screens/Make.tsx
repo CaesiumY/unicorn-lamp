@@ -1,15 +1,14 @@
 import { Button } from '@base-ui/react/button';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BASIC_LIGHTS, canRise, COLORS, EFFECT_NAMES, MIXES, oneColorName, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
+import { canRise, COLORS, EFFECT_NAMES, FIRST_BRIGHT, MAKEABLE_MIXES, MIXES, oneColorName, PACE, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
 import { remote } from '../remote.ts';
+import { BackButton } from './BackButton.tsx';
 import { DeleteButton } from './DeleteButton.tsx';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { goBack } from './navigation.ts';
 
 const KINDS = ['한 가지 색', '여러 색'] as const;
-// 투톤과 일렉트로는 켤 때 점점 차오르는 기본 조명이라, 만들 때는 고를 수 없다.
-const MIX_LIGHTS = BASIC_LIGHTS['여러 색'].filter((light) => light.kind === '여러 색' && light.mix < 200);
 
 /** 화면에서 고른 것. 종류를 바꿔도 다른 종류에서 고른 것이 남는다. */
 type Form = Pick<Light, 'speed' | 'direction' | 'bright' | 'target'> & {
@@ -35,7 +34,7 @@ function lightFrom(form: Form): MadeLight {
 function startForm(editing?: MadeLight): Form {
   const fresh: Form = {
     kind: '한 가지 색', color: COLORS.블루, effect: '브리딩', mix: 1,
-    speed: 88, direction: 0, bright: remote.getState().light?.bright ?? 80, target: '함께', typed: '',
+    ...PACE, bright: remote.getState().light?.bright ?? FIRST_BRIGHT, target: '함께', typed: '',
   };
   if (!editing) return fresh;
   const form = { ...fresh, ...editing };
@@ -87,11 +86,7 @@ export function Make({ editing, on, onSaved }: Props) {
   return (
     <main className="screen make">
       <div className="bar">
-        <Button className="icon" aria-label="뒤로" onClick={goBack}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </Button>
+        <BackButton />
         <h1>{editing ? '조명 고치기' : '조명 만들기'}</h1>
         {id && (
           <>
@@ -129,7 +124,7 @@ export function Make({ editing, on, onSaved }: Props) {
               ))}
             </div>
           </>
-        ) : MIX_LIGHTS.map((item) => item.kind === '여러 색' && (
+        ) : MAKEABLE_MIXES.map((item) => (
           <Button key={item.mix} className="light" aria-pressed={item.mix === mix} onClick={() => pick({ mix: item.mix })}>
             <span className="dot" style={{ background: lookOf(item).dot }} />
             <span className="name">{item.name}</span>

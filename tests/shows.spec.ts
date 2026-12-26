@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, reopenConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, press, reopenConnected, test } from './app.ts';
 
 const RED = '#FF2338';
 const GREEN = '#2BD964';
@@ -14,7 +14,6 @@ const HEAD_TO_FOOT = [[17], [13], [15, 11], [14, 10], [16, 12], [9], [8, 7], [4,
 const NTD_FINAL = '55 AA 02 0B 01 01 23 FF 38 00 00 00 50 58 00 00 00';
 const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 /** 시계를 멈추고 연출 목록을 연다. */
 async function openShows(page: Page, open = openConnected) {

@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, reopenConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, press, reopenConnected, test } from './app.ts';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const nameBox = (page: Page) => page.getByRole('textbox', { name: '조명 이름' });
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const showMine = (page: Page) => page.getByRole('tab', { name: '내 조명' }).click();

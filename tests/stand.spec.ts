@@ -1,7 +1,6 @@
-import { expect, openBothConnected, openConnected, reopenBothConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openBothConnected, openConnected, reopenBothConnected, test } from './app.ts';
 
 const HELLO = '55 AA 01 01 00 00 00';
-const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
 test('본체를 연결하면 베이스를 묻고, 연결하면 조명이 둘 다에서 바뀐다', async ({ page, body, stand }) => {

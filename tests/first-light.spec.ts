@@ -1,8 +1,7 @@
-import { expect, openConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openConnected, test } from './app.ts';
 
 const HELLO = '55 AA 01 01 00 00 00';
 // 색은 초록, 빨강, 파랑 순서. 뒤는 밝기 80(50), 속도 88(58), 방향 0.
-const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 const WHITE_SOLID = '55 AA 02 0B 01 01 FF FF FF 00 00 00 50 58 00 00 00';
 const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 

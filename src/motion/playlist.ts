@@ -1,4 +1,4 @@
-import { SHOWS, type BasicLight, type Effect } from '../light/light.ts';
+import { PACE, SHOWS, type BasicLight, type Effect } from '../light/light.ts';
 import type { Step } from './motion.ts';
 
 /**
@@ -13,8 +13,8 @@ const MIX_MS = 8000;
 // 연출이 끝난 뒤 마지막 모습을 보여 주는 시간.
 const SHOW_REST_MS = 2000;
 
-/** 위의 시간은 기본 조명의 속도 88일 때다. 가장 느린 1에서 약 4.6배로 늘어난다고 본다. */
-const slowness = (speed: number) => Math.max(1, (1.8 - speed * 0.016) / (1.8 - 88 * 0.016));
+/** 위의 시간은 기본 조명의 속도일 때다. 가장 느린 1에서 약 4.6배로 늘어난다고 본다. */
+const slowness = (speed: number) => Math.max(1, (1.8 - speed * 0.016) / (1.8 - PACE.speed * 0.016));
 
 function dwellOf(light: BasicLight) {
   if (light.kind === '연출') return SHOWS[light.name].lasts + SHOW_REST_MS;

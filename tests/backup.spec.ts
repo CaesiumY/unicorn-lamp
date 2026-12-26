@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
-import { expect, openConnected, test } from './app.ts';
+import { expect, openConnected, press, test } from './app.ts';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const section = (page: Page) => page.getByRole('region', { name: '내 조명 백업' });
 const mine = (page: Page) => page.getByRole('tabpanel', { name: '내 조명' });
 

@@ -58,6 +58,11 @@ class GadgetHandle {
   }
 }
 
+/** 블루 브리딩을 밝기 80으로 켜는 명령. */
+export const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
+
+export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+
 type Fixtures = {
   /** test.use({ fake: { ... } })로 앱을 열기 전 가짜 기기의 처음 모습을 정한다. */
   fake: Partial<FakeOptions>;

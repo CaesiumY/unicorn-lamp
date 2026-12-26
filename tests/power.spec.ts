@@ -1,13 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, reopenBothConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openBothConnected, openConnected, press, reopenBothConnected, test } from './app.ts';
 
 const FOOT_TO_HEAD = [6, 1, 5, 2, 4, 3, 8, 7, 16, 12, 9, 14, 10, 15, 11, 13, 17];
 const HEAD_TO_FOOT = [17, 13, 11, 15, 10, 14, 9, 12, 16, 7, 8, 3, 4, 2, 5, 1, 6];
 const DARK = Array(17).fill('#000000');
-const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 /** 07 명령이 바꾼 LED를 받은 순서대로. */
 const changedLeds = (commands: string[]) =>

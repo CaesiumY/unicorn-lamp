@@ -1,8 +1,8 @@
 import { Button } from '@base-ui/react/button';
 import type { Link } from '../device/device.ts';
+import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
 import { remote, type Gadget } from '../remote.ts';
-import { goBack } from './navigation.ts';
 
 const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
@@ -13,11 +13,7 @@ export function Settings({ links, failed }: { links: Record<Gadget, Link>; faile
   return (
     <main className="screen">
       <div className="bar">
-        <Button className="icon" aria-label="뒤로" onClick={goBack}>
-          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M15 5l-7 7 7 7" />
-          </svg>
-        </Button>
+        <BackButton />
         <h1>설정</h1>
       </div>
       <h2 className="group-name">연결</h2>

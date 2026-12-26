@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, press, test } from './app.ts';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const shows = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 
 const ONE_COLOR = [
@@ -36,7 +35,7 @@ async function nextLight(page: Page) {
   throw new Error(`${before} 다음 조명으로 넘어가지 않음`);
 }
 
-test('켜진 조명이 없으면 맨 위부터 차례로 켜고, 끝까지 가면 처음으로 돌아온다', async ({ page, body, stand }) => {
+test('켜진 조명이 없으면 맨 위부터 이어서 재생하고, 끝까지 가면 처음으로 돌아온다', async ({ page, body, stand }) => {
   await open(page, openBothConnected);
   await press(page, '이어서 재생');
   await shows(page, ONE_COLOR[0]);
@@ -200,7 +199,7 @@ async function openMine(page: Page) {
   await openList(page, '내 조명');
 }
 
-test('내 조명도 저장한 밝기와 켤 곳대로 차례로 켜고, 이름이 같아도 누른 조명부터 시작한다', async ({ page, body, stand }) => {
+test('내 조명도 저장한 밝기와 켤 곳대로 이어서 재생하고, 이름이 같아도 누른 조명부터 시작한다', async ({ page, body, stand }) => {
   await openMine(page);
   await page.getByRole('button', { name: '영화' }).click();
   await page.clock.runFor(500);
@@ -260,7 +259,7 @@ test('본체가 연결되어 있지 않을 때 재생을 누르면 연결하고 
   expect((await nextLight(page)).name).toBe('화이트 솔리드');
 });
 
-test('연출도 차례로 켜고, 하나가 끝나 마지막 모습이 된 뒤에 다음으로 넘어간다', async ({ page, body, stand }) => {
+test('연출도 이어서 재생하고, 하나가 끝나 마지막 모습이 된 뒤에 다음으로 넘어간다', async ({ page, body, stand }) => {
   await open(page, openBothConnected);
   await openList(page, '연출');
   await press(page, '이어서 재생');

@@ -84,8 +84,10 @@ export type SavedLight = MadeLight & { id: string };
 /** 기본 조명은 이름이 겹치지 않고, 내 조명은 이름이 겹칠 수 있다. */
 export const idOf = (light: BasicLight | Light) => ('id' in light && light.id) || light.name;
 
-// 실물에서 확인한 속도와 방향.
-const PACE = { speed: 88, direction: 0 } as const;
+/** 한 번도 밝기를 고르지 않았을 때의 밝기 */
+export const FIRST_BRIGHT = 80;
+/** 실물에서 확인한 속도와 방향. 기본 조명은 모두 이 값이다. */
+export const PACE = { speed: 88, direction: 0 } as const;
 
 /** 한 가지 색 조명에 저절로 붙는 이름. 점점 켜지는 조명은 색 이름만 쓴다. */
 export const oneColorName = (color: string, effect: Effect) => (effect === '라이즈' ? color : `${color} ${effect}`);
@@ -95,6 +97,15 @@ const one = (color: keyof typeof COLORS, effect: Effect): BasicLight => ({
   kind: '한 가지 색', color: COLORS[color], effect, ...PACE,
 });
 
+const MANY_COLORS = Object.entries(MIXES).map(([mix, { name }]): ManyColors =>
+  ({ name, kind: '여러 색', mix: Number(mix) as Mix, ...PACE }));
+
+/** 투톤과 일렉트로는 여러 색이지만, 켤 때 점점 차오르고 명령은 한 가지 색 쪽에 있다. */
+const isRisingMix = (mix: Mix) => mix > 200;
+
+/** 조명을 만들 때 고를 수 있는 여러 색 조명. */
+export const MAKEABLE_MIXES = MANY_COLORS.filter(({ mix }) => !isRisingMix(mix));
+
 export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
   '한 가지 색': [
     one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
@@ -103,8 +114,7 @@ export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
     one('레드', '브리딩'), one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
     one('민트', '체이스'), one('블루', '스트로브'),
   ],
-  '여러 색': Object.entries(MIXES).map(([mix, { name }]) =>
-    ({ name, kind: '여러 색', mix: Number(mix) as Mix, ...PACE })),
+  '여러 색': MANY_COLORS,
   연출: (Object.keys(SHOWS) as ShowName[]).map((name) => ({ name, kind: '연출', ...PACE })),
 };
 
@@ -123,8 +133,7 @@ function lookBytes(light: Light) {
     return [1, effect === '라이즈' ? RISES[color] ?? EFFECTS.솔리드 : EFFECTS[effect], ...grb(color)];
   }
   if (light.kind === '연출') return [1, EFFECTS.솔리드, ...grb(SHOWS[light.name].color)];
-  // 투톤과 일렉트로는 여러 색이지만 명령은 한 가지 색 쪽에 있다.
-  if (light.mix > 200) return [1, light.mix, ...grb(MIXES[light.mix].colors[0])];
+  if (isRisingMix(light.mix)) return [1, light.mix, ...grb(MIXES[light.mix].colors[0])];
   return [3, light.mix, 0, 0, 0];
 }
 

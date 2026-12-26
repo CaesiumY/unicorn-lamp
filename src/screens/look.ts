@@ -1,4 +1,4 @@
-import { MIXES, SHOWS, type BasicLight, type Effect, type Mix, type ShowName } from '../light/light.ts';
+import { MIXES, PACE, SHOWS, type BasicLight, type Effect, type Mix, type ShowName } from '../light/light.ts';
 
 type Look = {
   /** 목록에서 조명을 알아보게 하는 동그라미의 배경 */
@@ -90,9 +90,9 @@ const SHOW_LOOKS: Record<ShowName, Look> = {
   },
 };
 
-/** 기본 조명의 속도 88을 1배로 보고, 가장 느리면 약 3배로 늘린다. 실물의 빠르기를 재서 맞춘 것은 아니다. */
+/** 기본 조명의 속도를 1배로 보고, 가장 느리면 약 3배로 늘린다. 실물의 빠르기를 재서 맞춘 것은 아니다. */
 function paced(move: string, { speed, direction }: BasicLight) {
-  const slower = 1 + (88 - speed) / 44;
+  const slower = 1 + (PACE.speed - speed) / 44;
   const timed = move.replace(/([\d.]+)s/, (_, seconds) => `${(seconds * slower).toFixed(2)}s`);
   return direction ? `${timed} reverse` : timed;
 }

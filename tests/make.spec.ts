@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, reopenBothConnected, reopenConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openBothConnected, openConnected, press, reopenBothConnected, reopenConnected, test } from './app.ts';
 
-const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const nameBox = (page: Page) => page.getByRole('textbox', { name: '조명 이름' });
 
 async function openMake(page: Page) {
@@ -34,7 +33,6 @@ test('만든 조명을 저장하면 내 조명에 생기고 다시 열어도 남
   await expect(mine.locator('.light')).toHaveText(['레드 스택', '조명 만들기']);
 });
 
-const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
 test('이름은 고른 것을 따라 바뀌고, 직접 쓰면 그 이름을 유지한다', async ({ page }) => {
