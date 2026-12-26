@@ -43,7 +43,7 @@ for (const { name, first, last, rows } of [
   { name: '각성', first: RED, last: GREEN, rows: FOOT_TO_HEAD },
   { name: '시스템 부트', first: '#000000', last: WHITE, rows: HEAD_TO_FOOT },
 ]) {
-  test(`${name}: 본체는 정한 순서대로 바뀌어 마지막 모습으로 남고, 베이스는 마지막 색으로 함께 켜진다`, async ({ page, body, stand }) => {
+  test(`${name}: 연결된 기기가 모두 정한 순서대로 바뀌어 마지막 모습으로 남는다`, async ({ page, body, stand }) => {
     await openShows(page, openBothConnected);
     await press(page, name);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
@@ -51,24 +51,26 @@ for (const { name, first, last, rows } of [
     await expect(page.getByRole('button', { name: /고치기/ })).toHaveCount(0);
 
     await page.clock.runFor(140);
-    expect(await body.leds()).toEqual(all(first));
-    expect(await stand.leds()).toEqual(all(last));
+    for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(first));
 
     await page.clock.runFor(1400);
-    const halfway = (await body.leds()).filter((led) => led === last).length;
-    expect(halfway).toBeGreaterThan(1);
-    expect(halfway).toBeLessThan(16);
+    for (const gadget of [body, stand]) {
+      const halfway = (await gadget.leds()).filter((led) => led === last).length;
+      expect(halfway).toBeGreaterThan(1);
+      expect(halfway).toBeLessThan(16);
+    }
 
     await page.clock.runFor(2000);
-    const commands = await body.commands();
-    expect(inRows(reached(commands, last), rows)).toEqual(sorted(rows));
-    expect(await body.leds()).toEqual(all(last));
+    for (const gadget of [body, stand]) {
+      expect(inRows(reached(await gadget.commands(), last), rows)).toEqual(sorted(rows));
+      expect(await gadget.leds()).toEqual(all(last));
+    }
 
+    const commands = await body.commands();
     const count = commands.length;
     await page.clock.runFor(10_000);
     expect(await body.commands()).toHaveLength(count);
-    expect(await stand.leds()).toEqual(all(last));
-    for (const gadget of [body, stand]) expect((await gadget.state()).bright).toBe(80);
+    for (const gadget of [body, stand]) expect(await gadget.state()).toMatchObject({ leds: all(last), bright: 80 });
   });
 }
 
@@ -77,7 +79,7 @@ test('도중에 다른 조명을 누르면 바로 멈추고 그 조명이 켜진
   await press(page, 'NT-D');
   await page.clock.runFor(1000);
   await body.forget();
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await page.clock.runFor(5000);
   expect(await body.commands()).toEqual([RED_FLOW]);
@@ -150,19 +152,20 @@ test('밝기를 도중에 바꾸면 새 밝기의 마지막 모습이 되고, �
   }
 });
 
-test('도중에 본체가 끊겼다가 다시 연결되면 둘 다 마지막 모습으로 맞춘다', async ({ page, body, stand }) => {
+test('도중에 하나가 끊겼다가 다시 연결되면 그것만 마지막 모습으로 맞추고, 남은 하나는 연출을 마친다', async ({ page, body, stand }) => {
   await openShows(page, openBothConnected);
   await press(page, 'NT-D');
   await page.clock.runFor(700);
   await body.drop();
   await body.forget();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('다시 연결하는 중');
+  await expect(page.getByRole('status')).toHaveText('기기 1개 연결됨, 연결하는 중');
   // 1초 뒤 저절로 다시 붙을 때 연출은 아직 끝나지 않았다.
   await page.clock.runFor(1200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('NT-D');
   await page.clock.runFor(5000);
   // 인사 뒤에 마지막 모습만 보내고, 남은 순서는 이어 가지 않는다.
   expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);
+  expect(inRows(reached(await stand.commands(), RED), CHEST_OUTWARD)).toEqual(sorted(CHEST_OUTWARD));
   for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(RED));
 });
 
@@ -178,8 +181,8 @@ test('다시 열면 연출을 되풀이하지 않고 마지막 모습으로 켠�
 });
 
 for (const how of ['연출을 누르면', '이어서 재생을 누르면']) {
-  test(`본체가 끊겨 있을 때 ${how} 연결한 뒤 처음부터 보여 준다`, async ({ page, body, stand }) => {
-    await openShows(page, openBothConnected);
+  test(`기기가 끊겨 있을 때 ${how} 연결한 뒤 처음부터 보여 준다`, async ({ page, body }) => {
+    await openShows(page);
     await body.set({ hangs: true });
     await body.drop();
     await body.forget();
@@ -192,7 +195,7 @@ for (const how of ['연출을 누르면', '이어서 재생을 누르면']) {
     expect(await body.leds()).toEqual(all('#000000'));
     await page.clock.runFor(3000);
     expect(inRows(reached(await body.commands(), RED), CHEST_OUTWARD)).toEqual(sorted(CHEST_OUTWARD));
-    for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(RED));
+    expect(await body.leds()).toEqual(all(RED));
   });
 }
 
@@ -202,21 +205,49 @@ test('연결을 기다리는 연출은 다른 조명을 누르면 취소된다',
   await body.drop();
   await body.forget();
   await press(page, 'NT-D');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await body.set({ hangs: false });
   await page.clock.runFor(5000);
   expect((await body.commands()).slice(1)).toEqual([RED_FLOW]);
 });
 
-test('연출 도중에 본체 연결을 끊으면 마지막 모습으로 맞춘 뒤 끊는다', async ({ page, body, stand }) => {
+test('연출 도중에 하나를 끊으면 둘 다 마지막 모습으로 맞춘 뒤 끊는다', async ({ page, body, stand }) => {
   await openShows(page, openBothConnected);
   await press(page, 'NT-D');
   await page.clock.runFor(1000);
   await press(page, '설정');
-  await press(page, '본체 연결 끊기');
+  await press(page, '기기 1 연결 끊기');
   await page.clock.runFor(500);
   for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(all(RED));
   expect((await body.state()).connected).toBe(false);
   expect((await stand.state()).connected).toBe(true);
+});
+
+test('하나뿐인 기기가 도중에 끊겼다가 다시 연결되면 마지막 모습으로 맞춘다', async ({ page, body }) => {
+  await openShows(page);
+  await press(page, 'NT-D');
+  await page.clock.runFor(700);
+  await body.drop();
+  await body.forget();
+  await page.clock.runFor(1200);
+  expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);
+  expect(await page.locator('.window .glow').evaluate((glow) => getComputedStyle(glow).animationName)).toBe('none');
+  await page.clock.runFor(5000);
+  expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);
+});
+
+test('재생 중인 연출 도중에 다시 적용하면, 그 기기에는 LED를 하나씩 바꾸는 명령을 더 보내지 않는다', async ({ page, body }) => {
+  await openShows(page);
+  await press(page, '이어서 재생');
+  await page.clock.runFor(700);
+  await body.set({ rejects: true });
+  await page.clock.runFor(100);
+  await body.set({ rejects: false });
+  await body.forget();
+  await press(page, '다시 적용');
+  await page.clock.runFor(1000);
+  const commands = await body.commands();
+  expect(commands).toContain(NTD_FINAL);
+  expect(commands.slice(commands.indexOf(NTD_FINAL)).filter((hex) => hex.startsWith('55 AA 07'))).toEqual([]);
 });

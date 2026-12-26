@@ -320,15 +320,49 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await openBothConnected(page);
     await page.addInitScript(() => { window.fakeBluetooth.gadgets.베이스.switches.powered = false; });
     await page.reload();
-    await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
+    await expect(page.getByRole('status')).toHaveText(/^기기 1개 연결됨/);
   }
 
   test('앱을 연 뒤로 연결된 적 없는 베이스에 닿지 않으면, 본체만 껐다고 한다', async ({ page, body }) => {
     await runUntil(page, 0, reopenWithoutStand);
     await page.clock.runFor(MINUTE);
-    await expect(ended(page)).toHaveText('본체 불을 껐어요');
-    await expect(page.getByText('베이스는 연결되어 있지 않아요')).toBeVisible();
+    await expect(ended(page)).toHaveText('연결된 기기만 껐어요');
+    await expect(page.getByText('다른 기기는 연결되어 있지 않아요')).toBeVisible();
     expect(await body.leds()).toEqual(DARK);
+  });
+
+  test('직접 끊은 기기만 켜져 있으면, 다시 끄기는 닿지 않는 기기 대신 그 기기를 끈다', async ({ page, body }) => {
+    await runUntil(page, 60, reopenWithoutStand);
+    await press(page, '조명 바꾸기');
+    await press(page, '설정');
+    await press(page, '기기 1 연결 끊기');
+    await page.clock.runFor(90_000);
+    await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    expect(await body.leds()).toEqual(DARK);
+  });
+
+  test('다시 끄기가 닿지 않는 기기를 기다리는 동안 시작한 새 타이머는 끝내지 않는다', async ({ page, body, stand }) => {
+    await runUntil(page, 60);
+    await press(page, '조명 바꾸기');
+    await press(page, '설정');
+    await press(page, '기기 1 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
+    await page.clock.runFor(61_000);
+    await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    await stand.set({ hangs: true });
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    await press(page, '조명 바꾸기');
+    await press(page, '뒤로');
+    await press(page, '레드 플로우');
+    await press(page, '타이머');
+    await press(page, '15분');
+    await press(page, '시작');
+    await page.clock.runFor(60_000);
+    await expect(left(page)).toHaveText('14:00');
+    expect(await body.leds()).toEqual(Array(17).fill('#FF2338'));
   });
 
   test('앱을 연 뒤로 연결된 적 없는 베이스도 닿으면 끈다', async ({ page, stand }) => {
@@ -343,11 +377,11 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await runUntil(page, 60);
     await press(page, '조명 바꾸기');
     await press(page, '설정');
-    await press(page, '베이스 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
     await stand.forget();
     await page.clock.runFor(61_000);
-    await expect(ended(page)).toHaveText('본체 불을 껐어요');
-    await expect(page.getByText('베이스는 연결되어 있지 않아요')).toBeVisible();
+    await expect(ended(page)).toHaveText('연결된 기기만 껐어요');
+    await expect(page.getByText('다른 기기는 연결되어 있지 않아요')).toBeVisible();
     expect(await stand.commands()).toEqual([]);
   });
 
@@ -355,10 +389,14 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await runUntil(page, 60);
     await press(page, '조명 바꾸기');
     await press(page, '설정');
-    await press(page, '본체 연결 끊기');
-    await press(page, '베이스 연결 끊기');
+    await press(page, '기기 1 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
     await page.clock.runFor(61_000);
     await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    // 다시 끄기를 누르면 연결부터 해서 끈다.
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    await expect(ended(page)).toHaveText('불을 껐어요');
   });
 });
 
@@ -378,7 +416,7 @@ test('소리가 막히면 화면을 켜 두라고 알리고, 소리가 나면 �
   await page.evaluate(() => { window.fakeAudio.blocked = true; });
   await press(page, '시작');
   await page.clock.runFor(1000);
-  await expect(page.getByRole('alert')).toHaveText('화면을 켜 두세요. 화면이 꺼지면 타이머가 멈출 수 있어요');
+  await expect(page.getByRole('alert')).toHaveText('화면을 켜 두세요 화면이 꺼지면 타이머가 멈출 수 있어요');
   await expect(left(page)).toHaveText('29:59');
   await page.evaluate(() => { window.fakeAudio.blocked = false; });
   await page.clock.runFor(1000);

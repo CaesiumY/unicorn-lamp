@@ -9,6 +9,8 @@ body {
   overscroll-behavior: none;
 }
 h1, p { margin: 0; }
+/* 여러 줄이 되면 줄 길이를 고르게 맞춰, 마지막 줄에 낱말 하나만 남지 않게 한다. */
+h1, h2, p, li, .alert span { text-wrap: balance; }
 h1 { font-size: 30px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 
 button {
@@ -40,6 +42,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 
 .intro { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; }
 .intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; }
+.intro p span { display: block; }
 .intro [role='alert'] { color: #FFFFFF; }
 
 .primary {
@@ -52,10 +55,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-size: 18px;
   font-weight: 700;
 }
-.primary[data-disabled] { background: #2C2C35; color: #C3C3C6; }
+.primary[data-disabled] { background: #202027; color: #C3C3C6; }
 .primary:focus-visible { outline-offset: 3px; }
-
-.later { flex-shrink: 0; height: 48px; font-size: 16px; font-weight: 600; color: #C3C3C6; }
 
 .top { flex-shrink: 0; display: flex; align-items: center; height: 44px; padding-left: 8px; }
 .top p { flex: 1; min-width: 0; font-size: 15px; color: #C3C3C6; }
@@ -66,16 +67,21 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .bar :is(h1, p) { flex: 1; font-size: 17px; font-weight: 600; line-height: normal; letter-spacing: normal; }
 .group-name { margin: 12px 0 0 14px; font-size: 15px; font-weight: 600; color: #C3C3C6; }
 .group { padding: 6px; border-radius: 28px; background: #202027; }
+/* 글자가 커서 한 줄에 다 들어가지 않으면 버튼이 아랫줄로 내려간다. */
 .gadget {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  min-height: 58px;
-  padding: 0 6px 0 16px;
+  gap: 6px 8px;
+  min-height: 64px;
+  padding: 6px 6px 6px 16px;
   font-size: 17px;
   font-weight: 500;
 }
-.gadget [role='status'] { margin-left: 10px; font-size: 15px; font-weight: 400; color: #C3C3C6; }
+.gadget > div { display: flex; gap: 8px; margin-left: auto; }
+.gadget > span { flex: 1 0 auto; line-height: 1.4; }
+.gadget [role='status'] { display: block; font-size: 15px; font-weight: 400; color: #C3C3C6; }
+.gadget button[data-disabled] { color: #7A7A85; }
 .gadget button {
   flex-shrink: 0;
   height: 44px;
@@ -97,8 +103,50 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 500;
 }
 .backup [role='status'] { font-size: 15px; color: #C3C3C6; }
-.saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
+.saved-note { position: absolute; top: 6px; right: 22px; display: flex; align-items: center; height: 58px; pointer-events: none; }
 .restored-note:not(:empty) { padding: 0 16px 10px; }
+
+.fill-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 20px;
+  background: #2C2C35;
+  font-size: 15px;
+  font-weight: 600;
+}
+.fill-button[data-disabled] { color: #7A7A85; }
+.fill-button svg { flex-shrink: 0; }
+.note { font-size: 15px; line-height: 1.5; color: #C3C3C6; }
+.note span { display: block; }
+.add-gadget { padding: 4px; }
+.add-gadget .note:not(:empty) { margin: 8px 12px 4px; }
+
+.auto { padding: 14px 10px 10px; }
+.auto p { margin-inline: 12px; }
+.auto > p:first-child { margin-bottom: 10px; font-size: 17px; font-weight: 500; }
+.auto > .note { margin-block: 12px 6px; }
+.auto ol { display: grid; gap: 12px; margin: 16px 0 6px; padding: 0 0 0 32px; font-size: 16px; line-height: 1.5; }
+.auto li::marker { font-weight: 700; color: #C3C3C6; }
+.auto code {
+  display: block;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #17171C;
+  font: inherit;
+  font-size: 14px;
+  color: #C3C3C6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.yes-no { display: flex; gap: 8px; }
+.yes-no .chip { flex: 1; }
+.other-browser { display: grid; gap: 10px; margin-top: 12px; }
 
 .alert {
   flex-shrink: 0;
@@ -133,7 +181,9 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   padding-left: 8px;
 }
 .now-text { min-width: 0; }
-.now h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.3; }
+.now h1 { line-height: 1.3; }
+/* 조명 이름은 길어도 한 줄로 줄이고, 안내는 줄을 나눠 모두 보여 준다. */
+.now h1[data-name] { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .now p { margin-top: 2px; font-size: 17px; line-height: 1.4; color: #C3C3C6; font-variant-numeric: tabular-nums; }
 
 .power {
@@ -295,7 +345,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .make > .tabs { background: #202027; }
 .choices {
   flex: 1 1 0;
-  /* 색 두 줄과 효과 한 줄까지는 남긴다. 그보다 낮은 화면에서는 .screen이 스크롤된다. */
+  /* 색 두 줄과 효과 한 줄까지는 남긴다. 폭이 아주 좁으면 색이 세 줄이 된다. 그보다 낮은 화면에서는 .screen이 스크롤된다. */
   min-height: 164px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -304,7 +354,11 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   border-radius: 28px;
   background: #202027;
 }
-.colors { display: grid; grid-template-columns: repeat(7, 1fr); }
+/* 한 줄에 일곱 개까지 놓되, 좁으면 줄을 더 나눠 44px를 지킨다. */
+.colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(44px, 100% / 8 + 1px), 1fr));
+}
 .color { position: relative; display: grid; place-items: center; height: 48px; }
 .color span { width: 32px; height: 32px; border-radius: 16px; }
 .color[aria-pressed='true'] span, .color[data-picked] span { box-shadow: 0 0 0 3px #202027, 0 0 0 6px #FFFFFF; }
@@ -329,14 +383,14 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   border-radius: 13px;
   background: #FFFFFF;
 }
-.choices .tabs { margin-top: 10px; }
 
 /* 타이머 */
 .timer-pick { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; }
 .timer-pick > p { text-align: center; font-size: 17px; color: #C3C3C6; font-variant-numeric: tabular-nums; }
 .minutes { display: flex; align-items: center; justify-content: space-between; padding: 0 8px; }
-.minutes h1 { font-size: 56px; line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.minutes button { flex-shrink: 0; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 32px; background: #2C2C35; }
+/* 이미 아주 큰 글자라, 휴대폰의 글자 크기를 따라 더 키우지 않는다. 좁은 화면에서는 버튼과 함께 줄인다. */
+.minutes h1 { text-size-adjust: none; white-space: nowrap; font-size: min(56px, 15.5vw); line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.minutes button { flex-shrink: 0; display: grid; place-items: center; width: min(64px, 17.7vw); height: min(64px, 17.7vw); border-radius: 32px; background: #2C2C35; }
 .minute-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .minute-choices button { min-height: 52px; border-radius: 26px; background: #202027; font-weight: 600; }
 .minute-choices [aria-pressed='true'] { background: #FFFFFF; color: #17171C; }
@@ -366,7 +420,10 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-variant-numeric: tabular-nums;
 }
 .timer-run :is(.left, .ended) { font-size: 72px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; }
+/* 이미 아주 큰 글자라, 휴대폰의 글자 크기를 따라 더 키우지 않는다. */
+.timer-run .left { text-size-adjust: none; }
 .timer-run .ended { font-size: 30px; }
+.timer-run [role='alert'] span { display: block; }
 .timer-actions { flex-shrink: 0; display: flex; gap: 8px; }
 .timer-actions button { flex: 1; min-height: 56px; border-radius: 28px; background: #17171C; font-weight: 600; }
 

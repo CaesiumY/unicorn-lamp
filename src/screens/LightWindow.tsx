@@ -102,7 +102,7 @@ function glowKey(light: Light) {
   return light.kind === '한 가지 색' ? light.color + light.effect : light.mix;
 }
 
-/** 조명이 바뀌면 앞 조명 위로 새 조명이 서서히 나타난다. 연출은 본체에서 도는 동안에만 움직인다. */
+/** 조명이 바뀌면 앞 조명 위로 새 조명이 서서히 나타난다. 연출은 기기에서 도는 동안에만 움직인다. */
 function Glow({ light, showing }: { light: Light; showing: number }) {
   const [shown, setShown] = useState<{ now: Light; before?: Light }>({ now: light });
   if (glowKey(shown.now) !== glowKey(light)) setShown({ now: light, before: shown.now });

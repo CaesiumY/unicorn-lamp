@@ -1,28 +1,18 @@
 import { Button } from '@base-ui/react/button';
-import type { Link } from '../device/device.ts';
-import { remote, type Gadget } from '../remote.ts';
+import { remote, type Picking } from '../remote.ts';
 
-const COPY = {
-  body: { title: '본체를 연결해 주세요', help: '전원을 켜고 휴대폰을 가까이 두세요' },
-  stand: { title: '베이스도 연결할까요?', help: '본체는 연결됐어요' },
-};
-
-export function First({ gadget, link, failed }: { gadget: Gadget; link: Link; failed: boolean }) {
-  const { title, help } = COPY[gadget];
-  const connecting = link === 'connecting' || link === 'retrying';
+/** 써 온 기기가 없을 때 처음 보이는 화면. */
+export function First({ picking }: { picking: Picking | null }) {
+  const connecting = picking === 'connecting';
   return (
     <main className="screen">
       <div className="intro">
-        <h1>{title}</h1>
-        <p>{help}</p>
-        {failed && <p role="alert">연결하지 못했어요. 다시 눌러 주세요</p>}
+        <h1>기기를 연결해 주세요</h1>
+        <p><span>전원을 켜고 연결하기를 누르세요</span> <span>632-로 시작하는 기기를 고르면 돼요</span></p>
+        {picking === 'failed' && <p role="alert"><span>연결하지 못했어요</span> <span>다시 눌러 주세요</span></p>}
       </div>
-      <Button className="primary" disabled={connecting} focusableWhenDisabled onClick={() => remote.connect(gadget)}>
+      <Button className="primary" disabled={connecting} focusableWhenDisabled onClick={remote.pick}>
         {connecting ? '연결하는 중' : '연결하기'}
-      </Button>
-      {/* 본체를 연결할 때도 자리를 남겨, 다음 단계에서 "연결하기"가 움직이지 않게 한다. */}
-      <Button className="later" style={{ visibility: gadget === 'stand' ? 'visible' : 'hidden' }} onClick={remote.postponeStand}>
-        나중에
       </Button>
     </main>
   );

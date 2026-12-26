@@ -33,18 +33,22 @@ async function showMine(page: Page) {
 
 const LIGHT = {
   name: '자기 전', kind: '한 가지 색', color: '#2B5BFF', effect: '브리딩',
-  speed: 88, direction: 0, bright: 80, target: '함께',
+  speed: 88, direction: 0, bright: 80,
 };
 const fileOf = (...lights: unknown[]) => ({ version: 1, lights });
 
 test('내보낸 파일을 다시 불러오면 조명과 순서가 그대로다', async ({ page }) => {
+  await page.clock.install();
   await openConnected(page);
   await make(page);
-  await make(page, '그린', '스택', '반대로', '본체만');
-  await make(page, '여러 색', '트라이컬러 퍼플', '베이스만');
+  await make(page, '그린', '스택', '반대로');
+  await make(page, '여러 색', '트라이컬러 퍼플');
   await press(page, '설정');
   const file = await exportFile(page);
-  await expect(section(page).getByRole('status').first()).toHaveText('저장했어요');
+  const saved = section(page).getByRole('status').first();
+  await expect(saved).toHaveText('저장했어요');
+  await page.clock.runFor(1600);
+  await expect(saved).toBeEmpty();
   expect(file.version).toBe(1);
   expect(file.lights.map(({ name }: { name: string }) => name)).toEqual(['블루 브리딩', '그린 스택', '트라이컬러 퍼플']);
 

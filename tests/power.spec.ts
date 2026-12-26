@@ -49,7 +49,7 @@ test('끄기를 누르면 본체와 베이스가 발부터 머리까지 2초 동
     expect(took).toBeGreaterThan(1800);
     expect(took).toBeLessThan(2200);
   }
-  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  await expect(page.getByRole('status')).toHaveText('기기 2개 연결됨');
 });
 
 test('켜기를 누르면 머리부터 발까지 켜진 뒤 직전 조명과 밝기로 돌아온다', async ({ page, body, stand }) => {
@@ -216,11 +216,11 @@ for (const [name, to] of [['끄기', '#000000'], ['켜기', '#2B5BFF']]) {
     await press(page, name);
     await page.clock.runFor(700);
     await press(page, '설정');
-    await press(page, '베이스 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
     await page.clock.runFor(500);
     for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(Array(17).fill(to));
     expect((await stand.state()).connected).toBe(false);
-    await expect(page.getByRole('button', { name: '베이스 연결', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: '기기 2 연결', exact: true })).toBeVisible();
   });
 }
 
@@ -229,7 +229,7 @@ test('보내기가 끝나지 않는 기기도 연결 끊기를 누르면 곧 끊
   await body.set({ stalls: true });
   await press(page, '끄기');
   await press(page, '설정');
-  await press(page, '본체 연결 끊기');
+  await press(page, '기기 1 연결 끊기');
   await page.clock.runFor(600);
   expect((await body.state()).connected).toBe(false);
 });

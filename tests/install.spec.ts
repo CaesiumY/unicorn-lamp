@@ -43,6 +43,6 @@ for (const [name, answer] of [
       return registration?.installing ? '저장하는 중' : '끝남';
     })).toBe('끝남');
     await page.reload();
-    await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
+    await expect(page.getByRole('heading')).toHaveText('기기를 연결해 주세요');
   });
 }

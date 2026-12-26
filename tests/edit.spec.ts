@@ -60,7 +60,7 @@ test('내 조명을 고쳐 저장하면 같은 자리에 남고, 다시 열어�
 test('기본 조명을 고쳐 저장하면 내 조명에 새로 생기고 기본 조명은 그대로다', async ({ page, body }) => {
   await openConnected(page);
   await make(page, '하나');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await openEdit(page, '레드 플로우');
   await expect(nameBox(page)).toHaveValue('레드 플로우');
@@ -71,7 +71,7 @@ test('기본 조명을 고쳐 저장하면 내 조명에 새로 생기고 기본
   await expect(mine(page)).toHaveText(['하나', '그린 플로우']);
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['그린 플로우']);
 
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await expect(page.getByRole('tabpanel').getByText('16개')).toBeVisible();
   await press(page, '레드 플로우');
   await expect.poll(async () => (await body.commands()).at(-1)).toBe('55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00');
@@ -118,7 +118,7 @@ for (const [way, leave] of [
 }
 
 for (const [list, name, command] of [
-  ['한 가지 색', '레드', '55 AA 02 0B 01 C9 23 FF 38 00 00 00 50 58 00 00 00'],
+  ['단색', '레드', '55 AA 02 0B 01 C9 23 FF 38 00 00 00 50 58 00 00 00'],
   ['여러 색', '투톤', '55 AA 02 0B 01 CB 23 FF 38 00 00 00 50 58 00 00 00'],
 ] as const) {
   test(`점점 켜지는 "${name}"은 고치기를 열거나 그대로 저장해도 모습이 바뀌지 않는다`, async ({ page, body }) => {
@@ -212,7 +212,7 @@ test('삭제는 한 번 더 물어보고, 지워도 고치기 전 조명이 켜�
   await check();
   await reopenConnected(page);
   await check();
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(0);
 });
 

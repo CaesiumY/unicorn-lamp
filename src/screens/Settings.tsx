@@ -1,15 +1,18 @@
 import { Button } from '@base-ui/react/button';
-import type { Link } from '../device/device.ts';
+import { canRecall, type Link } from '../device/device.ts';
+import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
-import { remote, type Gadget } from '../remote.ts';
+import { PICKING_TEXT, useNotices } from './picking.ts';
+import { remote, type Gadget, type Picking } from '../remote.ts';
 
-const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
 
-export function Settings({ links, failed }: { links: Record<Gadget, Link>; failed: Gadget | null }) {
+export function Settings({ gadgets, picking }: { gadgets: Gadget[]; picking: Picking | null }) {
+  const adding = picking === 'connecting';
+  useNotices();
   return (
     <main className="screen">
       <div className="bar">
@@ -18,29 +21,44 @@ export function Settings({ links, failed }: { links: Record<Gadget, Link>; faile
       </div>
       <h2 className="group-name">연결</h2>
       <section className="group" aria-label="연결">
-        {GADGETS.map(([gadget, name]) => {
-          const link = links[gadget];
+        {gadgets.filter(({ isNew }) => !isNew).map(({ key, link, failed }, i) => {
+          const name = `기기 ${i + 1}`;
           // 저절로 다시 연결하는 중에도 그만두게 할 수 있다.
           const closable = link === 'on' || link === 'retrying';
           const action = closable ? '연결 끊기' : '연결';
+          const busy = link === 'connecting';
           return (
-            <div key={gadget} className="gadget">
+            <div key={key} className="gadget">
               <span>
                 {name}
-                <span role="status">{failed === gadget ? '연결하지 못했어요' : STATE_TEXT[link]}</span>
+                <span role="status">{failed ? '연결하지 못했어요' : STATE_TEXT[link]}</span>
               </span>
-              <Button
-                aria-label={`${name} ${action}`}
-                disabled={link === 'connecting'}
-                focusableWhenDisabled
-                onClick={() => (closable ? remote.disconnect(gadget) : remote.connect(gadget))}
-              >
-                {action}
-              </Button>
+              <div>
+                {!closable && (
+                  <Button aria-label={`${name} 지우기`} disabled={busy} focusableWhenDisabled onClick={() => remote.forget(key)}>
+                    지우기
+                  </Button>
+                )}
+                <Button
+                  aria-label={`${name} ${action}`}
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={() => (closable ? remote.disconnect(key) : remote.connect(key))}
+                >
+                  {action}
+                </Button>
+              </div>
             </div>
           );
         })}
+        <div className="add-gadget">
+          <Button className="fill-button" disabled={adding} focusableWhenDisabled onClick={remote.pick}>
+            {adding ? '연결하는 중' : '기기 추가'}
+          </Button>
+          <p className="note" role="status">{picking && PICKING_TEXT[picking]}</p>
+        </div>
       </section>
+      {!canRecall() && <AutoConnect />}
       <Backup />
     </main>
   );

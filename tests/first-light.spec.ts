@@ -7,14 +7,13 @@ const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
 test('처음 열면 안내와 연결하기만 보이고, 연결하면 첫 화면으로 바뀐다', async ({ page, body, stand }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
+  await expect(page.getByRole('heading')).toHaveText('기기를 연결해 주세요');
   await expect(page.getByRole('button')).toHaveText(['연결하기']);
 
   await page.getByRole('button', { name: '연결하기' }).click();
-  await page.getByRole('button', { name: '나중에' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('본체 연결됨');
-  await expect(page.getByText('본체를 연결해 주세요')).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('연결됨');
+  await expect(page.getByText('기기를 연결해 주세요')).toBeHidden();
   expect(await body.commands()).toEqual([HELLO]);
   expect(await stand.commands()).toEqual([]);
 });
@@ -67,9 +66,9 @@ test.describe('연결을 거부하면', () => {
   test('알려 주고 다시 누를 수 있다', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     await page.getByRole('button', { name: '연결하기' }).click();
-    await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
+    await expect(page.getByRole('status')).toHaveText('연결됨');
   });
 });
 
@@ -79,7 +78,7 @@ test.describe('고르는 창을 그냥 닫으면', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
     await expect(page.getByRole('button', { name: '연결하기' })).toBeEnabled();
-    await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
+    await expect(page.getByRole('heading')).toHaveText('기기를 연결해 주세요');
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });

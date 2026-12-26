@@ -2,7 +2,7 @@ import type { Command } from '../device/queue.ts';
 
 const EFFECTS = { 솔리드: 1, 브리딩: 2, 스트로브: 3, 코멧: 4, 플로우: 5, 스택: 6, 마퀴: 7, 체이스: 8, 커튼: 9 };
 
-/** 라이즈는 본체에 들어 있는 "점점 켜지는" 조명이고, 아래 네 색에만 있다. */
+/** 라이즈는 기기에 들어 있는 "점점 켜지는" 조명이고, 아래 네 색에만 있다. */
 export type Effect = keyof typeof EFFECTS | '라이즈';
 
 /** 조명을 만들 때 고를 수 있는 효과. */
@@ -26,7 +26,7 @@ const RGB = ['#FF2338', '#2BD964', '#2B5BFF'];
 const VIOLET = ['#A44BFF', '#2B5BFF', '#FF6FA8'];
 const GOLD = ['#FFD02B', '#25C4F5', '#A44BFF'];
 
-/** 본체에 들어 있는 여러 색 조명의 번호와 화면에 보일 색. 6번은 매우 빠르게 깜빡여서 넣지 않는다. */
+/** 기기에 들어 있는 여러 색 조명의 번호와 화면에 보일 색. 6번은 매우 빠르게 깜빡여서 넣지 않는다. */
 export const MIXES = {
   1: { name: '레인보우 페이드', colors: ALL },
   2: { name: '레인보우 시머', colors: ALL },
@@ -69,11 +69,8 @@ type Show = Common & { kind: '연출'; name: ShowName };
 
 /** 자기 밝기가 없어서, 켜면 지금 밝기를 이어받는다. */
 export type BasicLight = OneColor | ManyColors | Show;
-export const TARGETS = ['함께', '본체만', '베이스만'] as const;
 export type Light = BasicLight & {
   bright: number;
-  /** 켤 곳 */
-  target: (typeof TARGETS)[number];
   /** 내 조명에만 있다. 이름은 겹칠 수 있어서 이것으로 구별한다. */
   id?: string;
 };
@@ -108,10 +105,10 @@ export const MAKEABLE_MIXES = MANY_COLORS.filter(({ mix }) => !isRisingMix(mix))
 
 export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
   '한 가지 색': [
-    one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
+    one('레드', '브리딩'), one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
     one('시안', '스택'), one('바이올렛', '코멧'),
     one('레드', '라이즈'), one('그린', '라이즈'), one('블루', '라이즈'), one('옐로', '라이즈'),
-    one('레드', '브리딩'), one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
+    one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
     one('민트', '체이스'), one('블루', '스트로브'),
   ],
   '여러 색': MANY_COLORS,
@@ -175,19 +172,18 @@ const within = (value: unknown, min: number, max: number): value is number =>
 /** 휴대폰에 저장된 값처럼 믿을 수 없는 값을 조명으로 읽는다. 조명이 아니면 null */
 export function readLight(value: unknown): Light | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { name, kind, color, effect, mix, speed, direction, bright, target = '함께', id } = value as Record<string, unknown>;
-  const where = TARGETS.find((known) => known === target);
-  if (typeof name !== 'string' || !where || !within(speed, 1, 100) || !within(bright, 1, 100)) return null;
+  const { name, kind, color, effect, mix, speed, direction, bright, id } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || !within(speed, 1, 100) || !within(bright, 1, 100)) return null;
   if (direction !== 0 && direction !== 1) return null;
-  const common = { name, speed, direction, bright, target: where, ...(typeof id === 'string' && { id }) } as const;
+  const common = { name, speed, direction, bright, ...(typeof id === 'string' && { id }) } as const;
   if (kind === '한 가지 색' && typeof color === 'string' && /^#[0-9A-F]{6}$/i.test(color)) {
     const known = [...EFFECT_NAMES, '라이즈' as const].find((each) => each === effect);
     return known ? { ...common, kind, color, effect: known } : null;
   }
   if (kind === '여러 색' && typeof mix === 'number' && Object.hasOwn(MIXES, mix)) return { ...common, kind, mix: mix as Mix };
-  // 연출은 언제나 양쪽에 켜고, 내 조명이 될 수 없다.
+  // 연출은 내 조명이 될 수 없다.
   if (kind === '연출' && Object.hasOwn(SHOWS, name)) {
-    return { name: name as ShowName, kind, speed, direction, bright, target: '함께' };
+    return { name: name as ShowName, kind, speed, direction, bright };
   }
   return null;
 }

@@ -22,23 +22,16 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
     await openBothConnected(page);
     await button(page, '레드 플로우').click();
     await page.reload();
-    await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+    await expect(status(page)).toHaveText('기기 2개 연결됨');
     await expect(title(page)).toHaveText('레드 플로우');
     for (const gadget of [body, stand]) await expect.poll(() => gadget.commands()).toEqual([HELLO, RED_FLOW]);
-  });
-
-  test('베이스를 미룬 뒤 다시 열면 묻지 않는다', async ({ page }) => {
-    await openConnected(page);
-    await page.reload();
-    await expect(status(page)).toHaveText('본체 연결됨');
-    await expect(page.getByRole('alert')).toHaveCount(0);
   });
 
   test('직접 끊은 본체에는 다시 열어도, 돌아와도 연결하지 않는다', async ({ page, body }) => {
     await page.clock.install();
     await openConnected(page);
     await button(page, '설정').click();
-    await button(page, '본체 연결 끊기').click();
+    await button(page, '기기 1 연결 끊기').click();
     await button(page, '뒤로').click();
     await page.reload();
     await expect(button(page, '연결하기')).toBeVisible();
@@ -47,7 +40,7 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
     expect(await body.attempts()).toEqual([]);
 
     await button(page, '연결하기').click();
-    await expect(status(page)).toHaveText('본체 연결됨');
+    await expect(status(page)).toHaveText('연결됨');
   });
 
   test('본체 전원이 꺼진 채 열면 10초 기다린 뒤 다시 연결이 보인다', async ({ page, body }) => {
@@ -64,7 +57,7 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
 
     await body.setPower(true);
     await button(page, '다시 연결').click();
-    await expect(status(page)).toHaveText('본체 연결됨');
+    await expect(status(page)).toHaveText('연결됨');
   });
 
   test('바로 안 붙으면 신호를 기다렸다가 켜지는 대로 연결한다', async ({ page, body }) => {
@@ -75,7 +68,7 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
     await page.clock.runFor(8_000);
     expect(await body.attempts()).toHaveLength(1);
     await body.setPower(true);
-    await expect(status(page)).toHaveText('본체 연결됨');
+    await expect(status(page)).toHaveText('연결됨');
     expect(await body.attempts()).toHaveLength(2);
   });
 });
@@ -87,7 +80,7 @@ test.describe('허락해 둔 기기를 찾는 데 오래 걸려도', () => {
     await stopClock(page);
     await page.reload();
     await button(page, '설정').click();
-    await button(page, '본체 연결 끊기').click();
+    await button(page, '기기 1 연결 끊기').click();
     await page.clock.runFor(5_000);
     expect(await body.attempts()).toEqual([]);
     await page.reload();
@@ -96,24 +89,16 @@ test.describe('허락해 둔 기기를 찾는 데 오래 걸려도', () => {
   });
 });
 
-test.describe('앱에는 기록이 없어도 휴대폰이 허락해 둔 본체는', () => {
-  test.use({ fake: { remembers: true, remembered: ['본체'] } });
-  test('저절로 연결된다', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
-  });
-});
-
-test('자동 연결이 막힌 휴대폰에서 다시 열면 연결하기가 보이고, 베이스도 한 번에 연결한다', async ({ page }) => {
+test('자동 연결이 막힌 휴대폰에서 다시 열면 연결하기가 보이고, 나머지 기기도 한 번에 연결한다', async ({ page }) => {
   await openBothConnected(page);
   await page.reload();
-  await expect(title(page)).toHaveText('본체를 연결해 주세요');
+  await expect(title(page)).toHaveText('기기를 연결해 주세요');
   await expect(button(page, '블루 브리딩')).toBeVisible();
   await button(page, '연결하기').click();
-  await expect(status(page)).toHaveText('본체 연결됨');
-  await expect(page.getByRole('alert')).toContainText('베이스를 연결해 주세요');
+  await expect(status(page)).toHaveText('기기 1개 연결됨');
+  await expect(page.getByRole('alert')).toContainText('다른 기기도 연결해 주세요');
   await button(page, '연결하기').click();
-  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await expect(status(page)).toHaveText('기기 2개 연결됨');
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
@@ -159,7 +144,7 @@ test('도중에 다시 붙으면 켜져 있던 조명으로 맞춘다', async ({
   await body.forget();
   await body.drop();
   await page.clock.runFor(3_500);
-  await expect(status(page)).toHaveText('본체 연결됨');
+  await expect(status(page)).toHaveText('연결됨');
   await page.clock.runFor(100);
   expect(await body.commands()).toEqual([HELLO, RED_FLOW]);
 });
@@ -179,7 +164,7 @@ test('다른 앱에서 돌아오면 기다리지 않고 바로 한 번 시도한
   expect(await body.attempts()).toHaveLength(before + 1);
 
   await comeBack(page);
-  await expect(status(page)).toHaveText('본체 연결됨');
+  await expect(status(page)).toHaveText('연결됨');
 });
 
 test('끊긴 상태에서 조명을 누르면 바로 연결한 뒤 그 조명만 켜진다', async ({ page, body, stand }) => {
@@ -193,7 +178,7 @@ test('끊긴 상태에서 조명을 누르면 바로 연결한 뒤 그 조명만
   }
   await button(page, '블루 브리딩').click();
   await expect(title(page)).toHaveText('블루 브리딩');
-  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await expect(status(page)).toHaveText('기기 2개 연결됨');
   await page.clock.runFor(100);
   for (const gadget of [body, stand]) expect(await gadget.commands()).toEqual([HELLO, BLUE_BREATHING]);
 });
@@ -203,10 +188,10 @@ test('베이스만 끊기면 본체는 계속 바뀌고, 베이스만 다시 연
   await openBothConnected(page);
   await stand.set({ refusals: 6 });
   await stand.drop();
-  await expect(status(page)).toHaveText('본체 연결됨, 베이스 연결하는 중');
+  await expect(status(page)).toHaveText('기기 1개 연결됨, 연결하는 중');
   for (const gap of [1, 2, 4, 8, 15, 30]) await page.clock.runFor(gap * 1000);
-  await expect(page.getByRole('alert')).toContainText('베이스 연결이 끊겼어요');
-  await expect(status(page)).toHaveText('본체 연결됨');
+  await expect(page.getByRole('alert')).toContainText('기기 하나와 연결이 끊겼어요');
+  await expect(status(page)).toHaveText('기기 1개 연결됨');
 
   await body.forget();
   await stand.forget();
@@ -216,7 +201,7 @@ test('베이스만 끊기면 본체는 계속 바뀌고, 베이스만 다시 연
   expect(await body.commands()).toEqual([RED_FLOW]);
 
   await button(page, '다시 연결').click();
-  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await expect(status(page)).toHaveText('기기 2개 연결됨');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.clock.runFor(100);
   expect(await stand.commands()).toEqual([HELLO, RED_FLOW]);
@@ -235,7 +220,7 @@ test('끝나지 않는 연결은 포기하고, 늦게 붙어도 남겨 두지 �
   await page.clock.runFor(100);
   expect((await body.state()).connected).toBe(false);
   await page.clock.runFor(2_000);
-  await expect(status(page)).toHaveText('본체 연결됨');
+  await expect(status(page)).toHaveText('연결됨');
 });
 
 test('다시 연결하는 도중 연결 끊기를 누르면 늦게 붙어도 끊는다', async ({ page, body }) => {
@@ -245,8 +230,8 @@ test('다시 연결하는 도중 연결 끊기를 누르면 늦게 붙어도 끊
   await body.drop();
   await page.clock.runFor(1_000);
   await button(page, '설정').click();
-  await button(page, '본체 연결 끊기').click();
-  await expect(button(page, '본체 연결')).toBeVisible();
+  await button(page, '기기 1 연결 끊기').click();
+  await expect(button(page, '기기 1 연결')).toBeVisible();
   await body.set({ hangs: false });
   await page.clock.runFor(120_000);
   expect((await body.state()).connected).toBe(false);
@@ -261,7 +246,7 @@ test.describe('첫 연결이 끝나지 않으면', () => {
     await button(page, '연결하기').click();
     await expect(button(page, '연결하는 중')).toBeVisible();
     await page.clock.runFor(10_000);
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     await expect(button(page, '연결하기')).toBeEnabled();
   });
 });
@@ -269,7 +254,7 @@ test.describe('첫 연결이 끝나지 않으면', () => {
 test('저장된 연결 기록이 깨져 있으면 처음 안내부터 시작한다', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('gadgets', '{"body":3'));
   await page.goto('/');
-  await expect(title(page)).toHaveText('본체를 연결해 주세요');
+  await expect(title(page)).toHaveText('기기를 연결해 주세요');
   await openConnected(page);
 });
 
@@ -351,7 +336,7 @@ test('베이스만 못 바꿨으면 다시 적용은 베이스에만 보낸다',
   expect(await body.commands()).toEqual([]);
 });
 
-test('베이스를 미룬 뒤 자동 연결이 막힌 휴대폰에서 다시 열어도 묻지 않는다', async ({ page }) => {
+test('기기가 하나뿐이면 다시 열어도 다른 기기를 연결하라고 하지 않는다', async ({ page }) => {
   await openConnected(page);
   await reopenConnected(page);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -374,19 +359,16 @@ test('끄지 못했으면 알리고, 다시 적용을 누르면 꺼진다', asyn
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('베이스만 끊긴 채 베이스에만 켜는 조명을 누르면 베이스를 연결한 뒤 켠다', async ({ page, body, stand }) => {
+test('기기 두 개가 모두 끊긴 채 조명을 누르면 둘 다 연결한 뒤 켠다', async ({ page, body, stand }) => {
   await stopClock(page);
   await openBothConnected(page);
-  await page.getByRole('tab', { name: '내 조명' }).click();
-  await button(page, '조명 만들기').click();
-  await button(page, '베이스만').click();
-  await button(page, '저장').click();
-  await page.clock.runFor(200);
-  await stand.drop();
+  for (const gadget of [body, stand]) await gadget.set({ refusals: 6 });
+  for (const gadget of [body, stand]) await gadget.drop();
+  for (const gap of [1, 2, 4, 8, 15, 30]) await page.clock.runFor(gap * 1000);
+  await expect(title(page)).toHaveText('연결이 끊겼어요');
   for (const gadget of [body, stand]) await gadget.forget();
-  await button(page, '블루 브리딩').click();
-  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await button(page, '레드 플로우').click();
+  await expect(status(page)).toHaveText('기기 2개 연결됨');
   await page.clock.runFor(100);
-  expect(await stand.commands()).toEqual([HELLO, BLUE_BREATHING]);
-  expect(await body.commands()).toEqual([]);
+  for (const gadget of [body, stand]) expect(await gadget.commands()).toEqual([HELLO, RED_FLOW]);
 });

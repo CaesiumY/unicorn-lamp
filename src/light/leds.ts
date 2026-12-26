@@ -1,7 +1,7 @@
 import type { Command } from '../device/queue.ts';
 import { grb, MIXES, SHOWS, type Light } from './light.ts';
 
-/** 본체에 든 조명은 LED마다의 색을 알 수 없어서, 순서대로 끄고 켤 때 이 색으로 대신한다. */
+/** 기기에 든 조명은 LED마다의 색을 알 수 없어서, 순서대로 끄고 켤 때 이 색으로 대신한다. */
 export function mainColor(light: Light) {
   if (light.kind === '연출') return SHOWS[light.name].color;
   return light.kind === '한 가지 색' ? light.color : MIXES[light.mix].colors[0];

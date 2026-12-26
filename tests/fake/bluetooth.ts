@@ -26,6 +26,10 @@ export type FakeOptions = {
   recallMs: number;
   /** true면 사용자가 고르는 창을 그냥 닫는다. */
   cancelsChooser: boolean;
+  /** 고르는 창에서 사용자가 고르는 기기. 없으면 아직 연결하지 않은 것 가운데 첫째를 고른다. */
+  picks?: GadgetName;
+  /** 블루투스 이름. 다른 기기와 같을 수도 있다. */
+  names?: Record<GadgetName, string>;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
 
@@ -112,9 +116,9 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     state: GadgetState = { connected: false, leds: Array(HEAD).fill('#000000'), bright: 100, speed: 88, direction: 0 };
     gatt: object;
 
-    constructor(readonly name: string, readonly switches: GadgetSwitches) {
+    constructor(id: string, readonly name: string, readonly switches: GadgetSwitches) {
       super();
-      this.id = name;
+      this.id = id;
       const gadget = this;
       this.gatt = {
         device: this,
@@ -227,7 +231,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   }
 
   const make = (key: GadgetName, name: string) =>
-    new Gadget(name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
+    new Gadget(key, options.names?.[key] ?? name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
     본체: make('본체', '632-221bedd30f4f8'),
     베이스: make('베이스', '632-2214e0e594727'),
@@ -237,10 +241,11 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     JSON.parse(sessionStorage.getItem(REMEMBERED_KEY) ?? 'null') ?? options.remembered);
 
   const bluetooth = {
-    async requestDevice({ filters }: { filters: { name?: string }[] }) {
+    async requestDevice({ filters }: { filters: { namePrefix: string }[] }) {
       if (!navigator.userActivation.isActive) throw fail('SecurityError', '사용자가 누른 것이 아님');
-      const found = (['본체', '베이스'] as const).find((key) =>
-        gadgets[key].switches.powered && filters.some(({ name }) => name === gadgets[key].name));
+      const listed = (['본체', '베이스'] as const).filter((key) =>
+        gadgets[key].switches.powered && filters.some(({ namePrefix }) => gadgets[key].name.startsWith(namePrefix)));
+      const found = listed.find((key) => key === options.picks) ?? listed.find((key) => !gadgets[key].state.connected) ?? listed[0];
       // 고를 기기가 없으면 사용자는 창을 닫을 수밖에 없다.
       if (options.cancelsChooser || !found) throw fail('NotFoundError', '고르는 창을 닫음');
       sessionStorage.setItem(REMEMBERED_KEY, JSON.stringify([...remembered().add(found)]));

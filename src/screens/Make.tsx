@@ -1,17 +1,17 @@
 import { Button } from '@base-ui/react/button';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { canRise, COLORS, EFFECT_NAMES, FIRST_BRIGHT, MAKEABLE_MIXES, MIXES, oneColorName, PACE, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
+import { canRise, COLORS, EFFECT_NAMES, FIRST_BRIGHT, MAKEABLE_MIXES, MIXES, oneColorName, PACE, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { BackButton } from './BackButton.tsx';
 import { DeleteButton } from './DeleteButton.tsx';
 import { LightWindow } from './LightWindow.tsx';
-import { lookOf } from './look.ts';
+import { lookOf, shownName } from './look.ts';
 import { goBack } from './navigation.ts';
 
 const KINDS = ['한 가지 색', '여러 색'] as const;
 
 /** 화면에서 고른 것. 종류를 바꿔도 다른 종류에서 고른 것이 남는다. */
-type Form = Pick<Light, 'speed' | 'direction' | 'bright' | 'target'> & {
+type Form = Pick<Light, 'speed' | 'direction' | 'bright'> & {
   kind: (typeof KINDS)[number];
   color: string;
   effect: Effect;
@@ -26,15 +26,15 @@ const autoName = ({ kind, color, effect, mix }: Form) =>
   kind === '한 가지 색' ? oneColorName(colorName(color) ?? '내 색', effect) : MIXES[mix].name;
 
 function lightFrom(form: Form): MadeLight {
-  const { kind, color, effect, mix, speed, direction, bright, target, typed } = form;
-  const common = { name: typed.trim() || autoName(form), speed, direction, bright, target };
+  const { kind, color, effect, mix, speed, direction, bright, typed } = form;
+  const common = { name: typed.trim() || autoName(form), speed, direction, bright };
   return kind === '한 가지 색' ? { ...common, kind, color, effect } : { ...common, kind, mix };
 }
 
 function startForm(editing?: MadeLight): Form {
   const fresh: Form = {
     kind: '한 가지 색', color: COLORS.블루, effect: '브리딩', mix: 1,
-    ...PACE, bright: remote.getState().light?.bright ?? FIRST_BRIGHT, target: '함께', typed: '',
+    ...PACE, bright: remote.getState().light?.bright ?? FIRST_BRIGHT, typed: '',
   };
   if (!editing) return fresh;
   const form = { ...fresh, ...editing };
@@ -63,7 +63,7 @@ export function Make({ editing, on, onSaved }: Props) {
   // 점점 켜지는 조명은 네 색에만 있다. 다른 색을 고르면 실물에 켜지는 대로 솔리드라고 보여 준다.
   const pickColor = (hex: string) => pick({ color: hex, ...(effect === '라이즈' && !canRise(hex) && { effect: '솔리드' }) });
   const light = lightFrom(form);
-  const { kind, color, effect, mix, speed, direction, bright, target, typed } = form;
+  const { kind, color, effect, mix, speed, direction, bright, typed } = form;
 
   // 꺼진 빛 창이 먼저 비치지 않게, 화면이 그려지기 전에 켠다.
   useLayoutEffect(() => remote.preview(lightFrom(form)), [form]);
@@ -145,7 +145,6 @@ export function Make({ editing, on, onSaved }: Props) {
             <Button className="chip" aria-pressed={direction === 1} onClick={() => pick({ direction: direction ? 0 : 1 })}>반대로</Button>
           </div>
         )}
-        <Segments label="어디에 켤까요" names={TARGETS} picked={target} onPick={(name) => pick({ target: name })} />
       </section>
       <Button className="primary" onClick={save}>저장</Button>
     </main>
@@ -198,7 +197,7 @@ function Segments<T extends string>({ label, names, picked, onPick }: {
   return (
     <div className="tabs" role="group" aria-label={label}>
       {names.map((name) => (
-        <Button key={name} aria-pressed={name === picked} onClick={() => onPick(name)}>{name}</Button>
+        <Button key={name} aria-pressed={name === picked} onClick={() => onPick(name)}>{shownName(name)}</Button>
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, openConnected, reopenConnected, test } from './app.ts';
+import { BLUE_BREATHING, enlarge, expect, expectNothingHidden, LARGE_TEXT, openConnected, reopenConnected, test } from './app.ts';
 
 const lightWindow = (page: Page) => page.locator('.window');
 
@@ -22,6 +22,7 @@ async function drag(page: Page, dx: number, dy = 0) {
 
 test('빛 창을 옆으로 밀면 민 만큼만 밝기가 바뀌고 다음 조명에도 이어진다', async ({ page, body }) => {
   await lit(page);
+  await expect.poll(async () => (await body.commands()).at(-1)).toBe(BLUE_BREATHING);
   await body.forget();
   // 창의 폭 가운데 (폭 - 34px)이 밝기 99칸이고, 처음 8px는 스친 것인지 가리는 데 쓴다.
   const { width } = (await lightWindow(page).boundingBox())!;
@@ -43,6 +44,7 @@ test('빛 창을 옆으로 밀면 민 만큼만 밝기가 바뀌고 다음 조�
 
 test('빛 창을 누르거나 스치기만 하면 밝기가 바뀌지 않는다', async ({ page, body }) => {
   await lit(page);
+  await expect.poll(async () => (await body.commands()).at(-1)).toBe(BLUE_BREATHING);
   await body.forget();
   await lightWindow(page).click({ position: { x: 20, y: 20 } });
   await drag(page, 6);
@@ -118,3 +120,41 @@ test.describe('움직임 줄이기를 켜면', () => {
     await expect.poll(() => moving(page)).toBe(0);
   });
 });
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 안내 제목과 타이머가 잘리지 않는다`, async ({ page }) => {
+    await openConnected(page);
+    await page.reload();
+    await enlarge(page, large);
+    const title = page.getByRole('heading', { level: 1 });
+    const whole = () => title.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    await expect(title).toHaveText('기기를 연결해 주세요');
+    expect(await whole()).toBe(true);
+    await page.getByRole('button', { name: '연결하기' }).click();
+    await expect(title).toHaveText('조명을 골라 주세요');
+    expect(await whole()).toBe(true);
+    await page.getByRole('button', { name: '타이머' }).click();
+    await page.getByRole('button', { name: '2시간' }).click();
+    await expectNothingHidden(page);
+    for (const button of await page.locator('.minutes button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(large[1].width);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole('button', { name: '시작' }).click();
+    await expect(page.getByRole('timer')).toHaveText(/^1:59:5|^2:00:00/);
+    await expectNothingHidden(page);
+  });
+}
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 조명 만들기의 색도 44px 이상이다`, async ({ page }) => {
+    await openConnected(page);
+    await enlarge(page, large);
+    await page.getByRole('tab', { name: '내 조명' }).click();
+    await page.getByRole('button', { name: '조명 만들기' }).click();
+    for (const color of await page.locator('.color').all()) {
+      expect((await color.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
+  });
+}

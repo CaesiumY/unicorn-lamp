@@ -3,8 +3,8 @@ import { QuietSound } from './quiet-sound.ts';
 const FADE_MS = 10_000;
 const FADE_STEP_MS = 200;
 
-/** 모두 껐음, 연결된 쪽만 껐음, 끄지 못했음 */
-export type OffResult = 'done' | 'bodyOnly' | 'standOnly' | 'failed';
+/** 모두 껐음, 연결된 기기만 껐음, 끄지 못했음 */
+export type OffResult = 'done' | 'partly' | 'failed';
 
 export type TimerState = {
   /** 가는 중, 끄는 중, 끝난 뒤의 결과 */

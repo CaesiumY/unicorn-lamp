@@ -14,10 +14,13 @@ const LAST_WORDS_MS = 500;
 const SIGNAL_MS = 10_000;
 const RETRY_GAPS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
 
-export const BODY_NAME = '632-221bedd30f4f8';
-export const STAND_NAME = '632-2214e0e594727';
+/** 기기의 이름은 모두 이것으로 시작한다. */
+const NAME_PREFIX = '632-';
 
 export const canUseBluetooth = () => Boolean(navigator.bluetooth);
+
+/** 다시 열었을 때 고르는 창 없이 연결할 수 있는 휴대폰인지. */
+export const canRecall = () => Boolean(navigator.bluetooth?.getDevices);
 
 /**
  * connecting은 고른 기기에 연결하는 중, retrying은 기억한 기기에 다시 연결하는 중(다음 시도를 기다리는 동안 포함),
@@ -25,13 +28,24 @@ export const canUseBluetooth = () => Boolean(navigator.bluetooth);
  */
 export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 
-/** 본체나 베이스 한 대의 연결, 다시 연결, 명령 줄. */
+/** 고르는 창을 띄운다. 사용자가 창을 닫으면 null. 누른 자리에서 바로 불러야 한다. */
+export async function pickBluetooth() {
+  try {
+    return await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: NAME_PREFIX }], optionalServices: [SERVICE] });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotFoundError') return null;
+    throw error;
+  }
+}
+
+/** 휴대폰이 허락해 둔 기기들 */
+export const allowedBluetooth = async () => (canRecall() ? navigator.bluetooth.getDevices().catch(() => []) : []);
+
+/** 실물 기기 하나의 연결, 다시 연결, 명령 줄. 한 기기에 두 개를 만들면 서로 연결을 끊으므로, deviceFor로만 얻는다. */
 export class Device {
   link: Link = 'off';
-  #name: string;
-  #onChange: () => void;
-  /** 고르는 창 없이 연결할 수 있는 기기 */
-  #device: BluetoothDevice | null = null;
+  readonly bluetooth: BluetoothDevice;
+  #onChange: (device: Device) => void;
   /** 지금 시도하거나 연결한 자리. 포기하거나 끊으면 null */
   #gatt: BluetoothRemoteGATTServer | null = null;
   #queue: CommandQueue | null = null;
@@ -43,14 +57,10 @@ export class Device {
   #gaps: number[] = [];
   #timer = 0;
 
-  constructor(name: string, onChange: () => void) {
-    this.#name = name;
+  constructor(bluetooth: BluetoothDevice, onChange: (device: Device) => void) {
+    this.bluetooth = bluetooth;
     this.#onChange = onChange;
-  }
-
-  /** 고르는 창 없이 reconnect할 수 있으면 true */
-  get remembered() {
-    return this.#device !== null;
+    bluetooth.addEventListener('gattserverdisconnected', this.#lose);
   }
 
   /** 보낸 명령을 기기가 받지 못했으면 true */
@@ -58,51 +68,31 @@ export class Device {
     return this.#replies?.failing ?? false;
   }
 
-  /** 휴대폰이 허락해 둔 기기를 찾는다. expected면 찾는 동안에도 다시 연결하는 중으로 보인다. */
-  async recall(expected: boolean) {
-    if (!navigator.bluetooth?.getDevices) return false;
-    if (expected) this.#setLink('retrying');
-    const devices = await navigator.bluetooth.getDevices().catch(() => []);
-    // 찾는 사이에 사용자가 직접 고르기 시작했으면 그쪽에 맡긴다.
-    if (this.#device || this.link === 'connecting') return false;
-    this.#device = devices.find(({ name }) => name === this.#name) ?? null;
-    if (!this.#device && expected) this.#setLink('off');
-    return this.remembered;
-  }
-
-  /** 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다. */
-  async choose() {
+  /** 사용자가 방금 고른 기기에 연결하고, 됐는지 알려 준다. 안 되면 바로 그만둔다. */
+  async open() {
+    if (this.link === 'on' || this.link === 'retrying') return this.reconnect();
+    if (this.link === 'connecting') return false;
+    const { signal: stop } = this.#stop = new AbortController();
     this.#setLink('connecting');
-    let device: BluetoothDevice;
     try {
-      device = await navigator.bluetooth.requestDevice({
-        filters: [{ name: this.#name }],
-        optionalServices: [SERVICE],
-      });
-    } catch (error) {
-      this.#setLink('off');
-      if (error instanceof DOMException && error.name === 'NotFoundError') return false;
-      throw error;
-    }
-    this.#stop = new AbortController();
-    try {
-      await this.#open(device, this.#stop.signal);
+      await this.#connect(stop);
       return true;
     } catch (error) {
-      this.#setLink('lost');
-      throw error;
+      console.warn(error);
+      if (!stop.aborted) this.#setLink('lost');
+      return false;
     }
   }
 
   /**
-   * 기억한 기기에 지금 연결해 보고, 됐는지 알려 준다. 바로 안 붙으면 신호를 기다렸다가 한 번 더 시도한다.
+   * 지금 연결해 보고, 됐는지 알려 준다. 바로 안 붙으면 신호를 기다렸다가 한 번 더 시도한다.
    * 이미 시도하는 중이면 그 시도를 함께 기다린다.
    */
   async reconnect() {
     if (this.link === 'on') return true;
-    if (!this.#device || this.link === 'connecting') return false;
+    if (this.link === 'connecting') return false;
     this.#waitsForSignal = true;
-    return this.#try(this.#device);
+    return this.#try();
   }
 
   /** 줄 선 명령을 잠깐만 마저 보낸 뒤 끊고, 하던 시도와 남은 시도도 그만둔다. */
@@ -134,48 +124,47 @@ export class Device {
     this.#queue?.clear();
   }
 
-  #try(device: BluetoothDevice) {
+  #try() {
     clearTimeout(this.#timer);
-    this.#trying ??= this.#attempt(device).finally(() => {
+    this.#trying ??= this.#attempt().finally(() => {
       this.#trying = null;
       this.#waitsForSignal = false;
     });
     return this.#trying;
   }
 
-  async #attempt(device: BluetoothDevice) {
+  async #attempt() {
     const { signal: stop } = this.#stop = new AbortController();
     this.#setLink('retrying');
     try {
       try {
-        await this.#open(device, stop);
+        await this.#connect(stop);
       } catch (error) {
         if (stop.aborted || !this.#waitsForSignal) throw error;
-        await waitForSignal(device, stop);
-        await this.#open(device, stop);
+        await waitForSignal(this.bluetooth, stop);
+        await this.#connect(stop);
       }
       return true;
     } catch (error) {
       console.warn(error);
-      if (!stop.aborted) this.#retryLater(device);
+      if (!stop.aborted) this.#retryLater();
       return false;
     }
   }
 
   /** 남은 간격만큼 기다렸다가 다시 시도한다. 다 썼으면 그만둔다. */
-  #retryLater(device: BluetoothDevice) {
+  #retryLater() {
     const gap = this.#gaps.shift();
     this.#setLink(gap ? 'retrying' : 'lost');
-    if (gap) this.#timer = window.setTimeout(() => void this.#try(device), gap);
+    if (gap) this.#timer = window.setTimeout(() => void this.#try(), gap);
   }
 
-  async #open(device: BluetoothDevice, stop: AbortSignal) {
-    const gatt = device.gatt!;
+  async #connect(stop: AbortSignal) {
+    const gatt = this.bluetooth.gatt!;
     this.#gatt = gatt;
-    device.addEventListener('gattserverdisconnected', this.#lose);
     try {
       const { writer, notifier } = await within(CONNECT_MS, this.#prepare(gatt), stop);
-      const replies = new Replies(this.#onChange);
+      const replies = new Replies(() => this.#onChange(this));
       notifier.addEventListener('characteristicvaluechanged', () => {
         if (this.#replies === replies && notifier.value) replies.read(notifier.value);
       });
@@ -191,7 +180,6 @@ export class Device {
         }
       });
       this.#queue.push(HELLO);
-      this.#device = device;
       this.#gaps = [];
       this.#setLink('on');
     } catch (error) {
@@ -212,12 +200,12 @@ export class Device {
     return { notifier, writer: await service.getCharacteristic(WRITE) };
   }
 
-  #lose = ({ target }: Event) => {
+  #lose = () => {
     // 시도하는 도중에 끊긴 것은 그 시도가 실패로 다룬다.
     if (!this.#queue) return;
     this.#release();
     this.#gaps = [...RETRY_GAPS_MS];
-    this.#retryLater(target as BluetoothDevice);
+    this.#retryLater();
   };
 
   #release() {
@@ -232,8 +220,17 @@ export class Device {
 
   #setLink(link: Link) {
     this.link = link;
-    this.#onChange();
+    this.#onChange(this);
   }
+}
+
+const made = new Map<string, Device>();
+
+/** 그 실물 기기의 Device. 처음이면 만들고, 다음부터는 같은 것을 준다. */
+export function deviceFor(bluetooth: BluetoothDevice, onChange: (device: Device) => void) {
+  const device = made.get(bluetooth.id) ?? new Device(bluetooth, onChange);
+  made.set(bluetooth.id, device);
+  return device;
 }
 
 async function waitForSignal(device: BluetoothDevice, stop: AbortSignal) {

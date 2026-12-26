@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { BLUE_BREATHING, expect, openBothConnected, openConnected, press, reopenBothConnected, reopenConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openBothConnected, openConnected, press, reopenConnected, test } from './app.ts';
 
 const nameBox = (page: Page) => page.getByRole('textbox', { name: '조명 이름' });
 
@@ -50,7 +50,7 @@ test('이름은 고른 것을 따라 바뀌고, 직접 쓰면 그 이름을 유�
   await nameBox(page).fill('');
   await expect(nameBox(page)).toHaveValue('');
   await nameBox(page).fill('자기 전');
-  await press(page, '한 가지 색');
+  await press(page, '단색');
   await press(page, '레드');
   await expect(nameBox(page)).toHaveValue('자기 전');
   await press(page, '저장');
@@ -87,7 +87,7 @@ test('검은색을 직접 골라도 머리까지 검고, 저장해 다시 켜도
   await page.getByLabel('직접 고르기').fill('#000000');
   await expect.poll(() => body.leds()).toEqual(black);
   await press(page, '저장');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await expect.poll(() => body.leds()).toEqual(Array(17).fill('#FF2338'));
   await page.getByRole('tab', { name: '내 조명' }).click();
@@ -175,56 +175,6 @@ test('꺼 둔 채 만들면 만드는 동안만 켜지고, 저장하지 않고 �
   expect(await body.leds()).toEqual(Array(17).fill('#000000'));
 });
 
-test('꺼지는 도중에 "본체만" 조명을 켜면 베이스는 마저 꺼진다', async ({ page, body, stand }) => {
-  await page.clock.install();
-  await openBothConnected(page);
-  await openMake(page);
-  await press(page, '본체만');
-  await press(page, '저장');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
-  await press(page, '레드 플로우');
-  await press(page, '끄기');
-  await page.clock.runFor(1000);
-  await page.getByRole('tab', { name: '내 조명' }).click();
-  await page.getByRole('tabpanel', { name: '내 조명' }).getByRole('button', { name: '블루 브리딩' }).click();
-  await page.clock.runFor(3000);
-  expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
-  expect(await stand.leds()).toEqual(Array(17).fill('#000000'));
-});
-
-for (const [target, picked, other] of [['본체만', '본체', '베이스'], ['베이스만', '베이스', '본체']] as const) {
-  test(`"${target}"으로 저장한 조명은 ${picked}에만 켜지고 ${other}는 켜져 있던 조명 그대로다`, async ({ page, body, stand }) => {
-    const [mine, theirs] = picked === '본체' ? [body, stand] : [stand, body];
-    await openBothConnected(page);
-    await press(page, '레드 플로우');
-    await openMake(page);
-    await expect.poll(async () => (await theirs.commands()).at(-1)).toBe(BLUE_BREATHING);
-    // 한쪽만 고르는 순간 다른 쪽은 만들기 전 조명으로 돌아간다.
-    await press(page, target);
-    await expect.poll(async () => (await theirs.commands()).at(-1)).toBe(RED_FLOW);
-    await theirs.forget();
-    await press(page, '그린');
-    await press(page, '저장');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('그린 브리딩');
-    await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
-    await expect.poll(async () => (await mine.commands()).at(-1)).toBe('55 AA 03 01 4F 00 00');
-
-    await page.getByRole('tabpanel').getByRole('button', { name: '그린 브리딩', exact: true }).click();
-    await expect(page.getByText('밝기 80%')).toBeVisible();
-    await expect.poll(async () => (await mine.commands()).at(-1)).toBe('55 AA 02 0B 01 02 D9 2B 64 00 00 00 50 58 00 00 00');
-    expect(await theirs.commands()).toEqual([]);
-
-    // 다시 열어 연결해도 양쪽이 각자의 조명으로 켜진다.
-    await reopenBothConnected(page);
-    await expect.poll(() => mine.leds()).toEqual(Array(17).fill('#2BD964'));
-    await expect.poll(async () => (await theirs.commands()).at(-1)).toBe(RED_FLOW);
-
-    await page.getByRole('tab', { name: '한 가지 색' }).click();
-    await press(page, '레드 플로우');
-    for (const gadget of [body, stand]) await expect.poll(async () => (await gadget.commands()).at(-1)).toBe(RED_FLOW);
-  });
-}
-
 test('이름이 같은 조명도 따로 저장되고, 누른 것만 켜진 것으로 보인다', async ({ page }) => {
   await openConnected(page);
   for (const _ of [1, 2]) {
@@ -237,7 +187,7 @@ test('이름이 같은 조명도 따로 저장되고, 누른 것만 켜진 것�
   await rows.nth(0).click();
   await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(0);
 });
 
