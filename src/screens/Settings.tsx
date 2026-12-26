@@ -1,7 +1,9 @@
 import { Button } from '@base-ui/react/button';
-import type { Link } from '../device/device.ts';
+import { canRecall, type Link } from '../device/device.ts';
+import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
+import { goBack } from './navigation.ts';
 import { remote, type Gadget } from '../remote.ts';
 
 const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
@@ -40,7 +42,9 @@ export function Settings({ links, failed }: { links: Record<Gadget, Link>; faile
             </div>
           );
         })}
+        <Button className="wide" onClick={() => { remote.forgetGadgets(); goBack(); }}>기기 다시 고르기</Button>
       </section>
+      {!canRecall() && <AutoConnect />}
       <Backup />
     </main>
   );

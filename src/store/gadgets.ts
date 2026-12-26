@@ -3,8 +3,10 @@ import { readStored } from './stored.ts';
 const KEY = 'gadgets';
 
 type SavedGadget = {
-  /** 한 번이라도 연결했거나 휴대폰이 허락해 두었으면 true */
+  /** 본체인지 베이스인지 정해서 연결한 적이 있으면 true */
   known: boolean;
+  /** 블루투스 이름. known이 아니면 null */
+  name: string | null;
   /** 설정에서 직접 끊었으면 true. 저절로 다시 연결하지 않는다. */
   closed: boolean;
 };
@@ -16,10 +18,23 @@ export type SavedGadgets = {
   standPostponed: boolean;
 };
 
+/** 이름을 저장하지 않던 첫 버전은 이 두 대만 연결할 수 있었다. 쓰던 휴대폰에서 다시 고르지 않게 한다. */
+const FIRST_VERSION_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
+
+export const NO_GADGETS: SavedGadgets = {
+  body: { known: false, name: null, closed: false },
+  stand: { known: false, name: null, closed: false },
+  standPostponed: false,
+};
+
 export function loadGadgets(): SavedGadgets {
   const saved = readStored(KEY) as any;
-  const gadget = (value: any): SavedGadget => ({ known: value?.known === true, closed: value?.closed === true });
-  return { body: gadget(saved?.body), stand: gadget(saved?.stand), standPostponed: saved?.standPostponed === true };
+  const gadget = (key: 'body' | 'stand'): SavedGadget => {
+    const value = saved?.[key];
+    if (value?.known !== true) return NO_GADGETS[key];
+    return { known: true, name: typeof value.name === 'string' ? value.name : FIRST_VERSION_NAMES[key], closed: value.closed === true };
+  };
+  return { body: gadget('body'), stand: gadget('stand'), standPostponed: saved?.standPostponed === true };
 }
 
 export function saveGadgets(gadgets: SavedGadgets) {

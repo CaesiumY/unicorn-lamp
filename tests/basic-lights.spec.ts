@@ -3,6 +3,7 @@ import { expect, openConnected, test } from './app.ts';
 // 종류와 번호, 이어서 초록, 빨강, 파랑. 오렌지, 옐로, 웜 화이트는 화면 색보다 초록이 적다.
 const LIGHTS = {
   '한 가지 색': [
+    ['레드 브리딩', '01 02 23 FF 38'],
     ['블루 브리딩', '01 02 5B 2B FF'],
     ['화이트 솔리드', '01 01 FF FF FF'],
     ['레드 플로우', '01 05 23 FF 38'],
@@ -13,7 +14,6 @@ const LIGHTS = {
     ['그린', '01 CA D9 2B 64'],
     ['블루', '01 CC 5B 2B FF'],
     ['옐로', '01 CD A7 FF 2B'],
-    ['레드 브리딩', '01 02 23 FF 38'],
     ['웜 화이트 솔리드', '01 01 CD FF A8'],
     ['핑크 커튼', '01 09 6F FF A8'],
     ['오렌지 마퀴', '01 07 62 FF 1A'],
@@ -43,6 +43,7 @@ const LIGHTS = {
 for (const [list, lights] of Object.entries(LIGHTS)) {
   test(`"${list}" 기본 조명 16개를 누르면 본체가 맞는 명령을 받는다`, async ({ page, body }) => {
     await openConnected(page);
+    await body.forgetCheck();
     await page.getByRole('tab', { name: list }).click();
     const panel = page.getByRole('tabpanel', { name: list });
     await expect(panel.locator('.light')).toHaveText(lights.map(([name]) => name));
@@ -59,6 +60,7 @@ for (const [list, lights] of Object.entries(LIGHTS)) {
 
 test('노랑과 주황은 보낼 때만 초록을 줄이고 화면의 색은 그대로다', async ({ page, body }) => {
   await openConnected(page);
+  await body.forgetCheck();
   for (const [name, shown, sent] of [
     ['옐로', 'rgb(255, 208, 43)', '#FFA72B'],
     ['오렌지 마퀴', 'rgb(255, 122, 26)', '#FF621A'],

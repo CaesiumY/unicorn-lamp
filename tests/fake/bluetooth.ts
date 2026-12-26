@@ -26,8 +26,12 @@ export type FakeOptions = {
   recallMs: number;
   /** true면 사용자가 고르는 창을 그냥 닫는다. */
   cancelsChooser: boolean;
+  /** 고르는 창에 둘 다 나오면 사용자가 고르는 기기 */
+  picks: GadgetName;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
+
+type NameFilter = { name?: string; namePrefix?: string };
 
 export type Received = { at: number; hex: string };
 
@@ -237,10 +241,14 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     JSON.parse(sessionStorage.getItem(REMEMBERED_KEY) ?? 'null') ?? options.remembered);
 
   const bluetooth = {
-    async requestDevice({ filters }: { filters: { name?: string }[] }) {
+    async requestDevice({ filters, exclusionFilters = [] }: { filters: NameFilter[]; exclusionFilters?: NameFilter[] }) {
       if (!navigator.userActivation.isActive) throw fail('SecurityError', '사용자가 누른 것이 아님');
-      const found = (['본체', '베이스'] as const).find((key) =>
-        gadgets[key].switches.powered && filters.some(({ name }) => name === gadgets[key].name));
+      const listed = (['본체', '베이스'] as const).filter((key) => {
+        const matches = ({ name, namePrefix }: NameFilter) =>
+          (name === undefined || name === gadgets[key].name) && gadgets[key].name.startsWith(namePrefix ?? '');
+        return gadgets[key].switches.powered && filters.some(matches) && !exclusionFilters.some(matches);
+      });
+      const found = listed.find((key) => key === options.picks) ?? listed[0];
       // 고를 기기가 없으면 사용자는 창을 닫을 수밖에 없다.
       if (options.cancelsChooser || !found) throw fail('NotFoundError', '고르는 창을 닫음');
       sessionStorage.setItem(REMEMBERED_KEY, JSON.stringify([...remembered().add(found)]));

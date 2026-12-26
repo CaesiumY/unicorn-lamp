@@ -8,7 +8,7 @@ import {
 export { expect, UNKNOWN_COLOR };
 
 const DEFAULTS: FakeOptions = {
-  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, gadgets: {},
+  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, picks: '본체', gadgets: {},
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
@@ -28,6 +28,12 @@ class GadgetHandle {
   /** 여기까지 받은 명령을 지운다. */
   forget() {
     return this.page.evaluate((name) => { window.fakeBluetooth.gadgets[name].received.length = 0; }, this.name);
+  }
+
+  /** 본체인지 확인하느라 켠 불이 꺼질 때까지 기다린 뒤, 여기까지 받은 명령을 지운다. */
+  async forgetCheck() {
+    await expect.poll(async () => (await this.commands()).at(-1)).toMatch(/^55 AA 08 37( 00){51} /);
+    await this.forget();
   }
 
   /** 연결을 시도받은 시각(ms). */
@@ -81,10 +87,16 @@ export const test = base.extend<Fixtures>({
   stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
 });
 
+/** 처음 연 앱에서 본체를 골라, 불빛 질문에 답한다. */
+export async function connectFirstBody(page: Page) {
+  await press(page, '연결하기');
+  await press(page, '네');
+}
+
 /** 앱을 열고 본체를 연결한 뒤, 베이스는 미루고 첫 화면까지 간다. */
 export async function openConnected(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '연결하기' }).click();
+  await connectFirstBody(page);
   await page.getByRole('button', { name: '나중에' }).click();
   await expect(page.getByRole('status')).toHaveText('본체 연결됨');
 }
@@ -92,7 +104,7 @@ export async function openConnected(page: Page) {
 /** 앱을 열고 본체와 베이스를 차례로 연결해 첫 화면까지 간다. */
 export async function openBothConnected(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '연결하기' }).click();
+  await connectFirstBody(page);
   await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
   await page.getByRole('button', { name: '연결하기' }).click();
   await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');

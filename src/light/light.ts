@@ -108,10 +108,10 @@ export const MAKEABLE_MIXES = MANY_COLORS.filter(({ mix }) => !isRisingMix(mix))
 
 export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
   '한 가지 색': [
-    one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
+    one('레드', '브리딩'), one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
     one('시안', '스택'), one('바이올렛', '코멧'),
     one('레드', '라이즈'), one('그린', '라이즈'), one('블루', '라이즈'), one('옐로', '라이즈'),
-    one('레드', '브리딩'), one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
+    one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
     one('민트', '체이스'), one('블루', '스트로브'),
   ],
   '여러 색': MANY_COLORS,

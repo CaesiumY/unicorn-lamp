@@ -10,8 +10,9 @@ test('인터넷이 없어도 열리고 조명을 켤 수 있다', async ({ page,
   await waitUntilSaved(page);
   await context.setOffline(true);
   await openConnected(page);
+  await body.forgetCheck();
   await page.getByRole('button', { name: '화이트 솔리드', exact: true }).click();
-  await expect.poll(async () => (await body.commands()).length).toBe(2);
+  await expect.poll(async () => (await body.commands()).length).toBe(1);
 });
 
 test('휴대폰에 앱처럼 설치할 수 있다', async ({ page, context }) => {

@@ -4,11 +4,12 @@ import { expect, openBothConnected, openConnected, press, test } from './app.ts'
 const shows = (page: Page, name: string) => expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
 
 const ONE_COLOR = [
-  '블루 브리딩', '화이트 솔리드', '레드 플로우', '그린 브리딩', '시안 스택', '바이올렛 코멧',
-  '레드', '그린', '블루', '옐로', '레드 브리딩', '웜 화이트 솔리드', '핑크 커튼', '오렌지 마퀴', '민트 체이스', '블루 스트로브',
+  '레드 브리딩', '블루 브리딩', '화이트 솔리드', '레드 플로우', '그린 브리딩', '시안 스택', '바이올렛 코멧',
+  '레드', '그린', '블루', '옐로', '웜 화이트 솔리드', '핑크 커튼', '오렌지 마퀴', '민트 체이스', '블루 스트로브',
 ];
 const WHITE = Array(17).fill('#FFFFFF');
 const RED = Array(17).fill('#FF2338');
+const BLUE = Array(17).fill('#2B5BFF');
 
 /** 시계를 멈추고 첫 화면을 연다. */
 async function open(page: Page, connect = openConnected) {
@@ -45,7 +46,7 @@ test('켜진 조명이 없으면 맨 위부터 이어서 재생하고, 끝까지
 
   await nextLight(page);
   await page.clock.runFor(100);
-  for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(WHITE);
+  for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(BLUE);
 });
 
 test('켜진 조명이 보고 있는 목록에 있으면 거기서부터, 없으면 맨 위부터 시작한다', async ({ page }) => {
@@ -53,7 +54,7 @@ test('켜진 조명이 보고 있는 목록에 있으면 거기서부터, 없으
   await press(page, '블루 스트로브');
   await press(page, '이어서 재생');
   await shows(page, '블루 스트로브');
-  expect((await nextLight(page)).name).toBe('블루 브리딩');
+  expect((await nextLight(page)).name).toBe('레드 브리딩');
   await press(page, '멈추기');
 
   await openList(page, '여러 색');
@@ -82,10 +83,10 @@ test('멈추면 켜진 조명이 그대로 남고 아무것도 다시 보내지 
   await body.forget();
   await press(page, '멈추기');
   await page.clock.runFor(30_000);
-  await shows(page, '화이트 솔리드');
+  await shows(page, '블루 브리딩');
   await expect(page.getByRole('button', { name: '이어서 재생' })).toBeVisible();
   expect(await body.commands()).toEqual([]);
-  expect(await body.leds()).toEqual(WHITE);
+  expect(await body.leds()).toEqual(BLUE);
 });
 
 test('조명을 보내기 전에 멈춰도 화면에 보이는 조명이 켜진다', async ({ page, body }) => {
@@ -134,11 +135,11 @@ test('다른 목록을 보거나 설정에 다녀와도 재생하던 목록이 �
   await press(page, '이어서 재생');
   await openList(page, '여러 색');
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
-  expect((await nextLight(page)).name).toBe('화이트 솔리드');
+  expect((await nextLight(page)).name).toBe('블루 브리딩');
   await press(page, '설정');
   await page.clock.runFor(4500);
   await press(page, '뒤로');
-  await shows(page, '레드 플로우');
+  await shows(page, '화이트 솔리드');
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
 });
 
@@ -151,18 +152,18 @@ test('재생 중에 밝기를 바꾸면 재생은 이어지고 다음 조명도 
   await page.clock.runFor(100);
   expect(await body.commands()).toEqual(['55 AA 03 01 4F 00 00']);
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
-  expect((await nextLight(page)).name).toBe('화이트 솔리드');
+  expect((await nextLight(page)).name).toBe('블루 브리딩');
   await page.clock.runFor(100);
-  expect(await body.state()).toMatchObject({ leds: WHITE, bright: 79 });
+  expect(await body.state()).toMatchObject({ leds: BLUE, bright: 79 });
 });
 
 test('휴대폰이 잠들어 타이머가 늦게 깨면 한 조명만 넘어가고, 그 조명을 제 시간만큼 켜 둔다', async ({ page }) => {
   await open(page);
   await press(page, '이어서 재생');
   await page.clock.fastForward(60_000);
-  await shows(page, '화이트 솔리드');
+  await shows(page, '블루 브리딩');
   await page.clock.runFor(3000);
-  await shows(page, '화이트 솔리드');
+  await shows(page, '블루 브리딩');
 });
 
 test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는 그때의 조명으로 켜진다', async ({ page, body, stand }) => {
@@ -175,14 +176,14 @@ test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는
   await body.set({ refusals: 2 });
   await body.drop();
   await page.clock.runFor(4000);
-  expect(await stand.leds()).toEqual(WHITE);
+  expect(await stand.leds()).toEqual(BLUE);
   await shows(page, '다시 연결하는 중');
 
   await page.clock.runFor(3100);
-  await shows(page, '화이트 솔리드');
+  await shows(page, '블루 브리딩');
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
-  expect(await body.leds()).toEqual(WHITE);
-  expect((await nextLight(page)).name).toBe('레드 플로우');
+  expect(await body.leds()).toEqual(BLUE);
+  expect((await nextLight(page)).name).toBe('화이트 솔리드');
   expect(errors).toEqual([]);
 });
 
@@ -246,17 +247,17 @@ test('재생 중에 다시 적용을 눌러도 재생이 이어진다', async ({
   await body.set({ replies: true });
   await press(page, '다시 적용');
   await expect(page.getByRole('button', { name: '멈추기' })).toBeVisible();
-  expect((await nextLight(page)).name).toBe('화이트 솔리드');
+  expect((await nextLight(page)).name).toBe('블루 브리딩');
 });
 
 test('본체가 연결되어 있지 않을 때 재생을 누르면 연결하고 재생한다', async ({ page, body }) => {
   await open(page);
   await page.reload();
   await press(page, '이어서 재생');
-  await shows(page, '블루 브리딩');
+  await shows(page, '레드 브리딩');
   await page.clock.runFor(100);
-  expect(await body.leds()).toEqual(Array(17).fill('#2B5BFF'));
-  expect((await nextLight(page)).name).toBe('화이트 솔리드');
+  expect(await body.leds()).toEqual(RED);
+  expect((await nextLight(page)).name).toBe('블루 브리딩');
 });
 
 test('연출도 이어서 재생하고, 하나가 끝나 마지막 모습이 된 뒤에 다음으로 넘어간다', async ({ page, body, stand }) => {

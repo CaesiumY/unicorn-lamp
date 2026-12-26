@@ -1,13 +1,13 @@
-import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
+import { Device, type Link } from './device/device.ts';
 import type { Command } from './device/queue.ts';
 import { ledCommand, mainColor } from './light/leds.ts';
-import { BLACK, changeCommands, FIRST_BRIGHT, idOf, lightCommands, paintCommands, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
+import { BLACK, changeCommands, COLORS, FIRST_BRIGHT, idOf, lightCommands, paintCommands, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
-import { loadGadgets, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
+import { loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
@@ -57,10 +57,18 @@ function update(change: Partial<RemoteState>) {
   listeners.forEach((listener) => listener());
 }
 
-const devices: Record<Gadget, Device> = {
-  body: new Device(BODY_NAME, () => follow('body')),
-  stand: new Device(STAND_NAME, () => follow('stand')),
-};
+/** 본체로 골랐던 기기가 베이스 자리로 옮겨 갈 수 있어서, 소식이 올 때마다 자리를 찾는다. */
+function newDevice() {
+  const device: Device = new Device(() => {
+    const gadget = GADGETS.find((each) => devices[each] === device);
+    if (gadget) follow(gadget);
+  });
+  return device;
+}
+
+let devices: Record<Gadget, Device> = { body: newDevice(), stand: newDevice() };
+
+const otherOf = (gadget: Gadget): Gadget => (gadget === 'body' ? 'stand' : 'body');
 
 function remember(change: Partial<SavedGadgets>) {
   const gadgets = { ...state.gadgets, ...change };
@@ -74,9 +82,16 @@ function follow(gadget: Gadget) {
   const connected = link === 'on' && state[gadget] !== 'on';
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
-  connectedThisSession.add(gadget);
   if (state.failed === gadget) update({ failed: null });
-  remember({ [gadget]: { known: true, closed: false } });
+  // 둘 다 정하지 않았으면 무엇을 골랐는지 모른다. 불을 켜고 사용자의 답(answerBody)을 기다린다.
+  if (GADGETS.every((each) => !state.gadgets[each].known)) sendTo(gadget, paintCommands(COLORS.레드, FIRST_BRIGHT));
+  else settleIn(gadget);
+}
+
+/** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. */
+function settleIn(gadget: Gadget) {
+  connectedThisSession.add(gadget);
+  remember({ [gadget]: { known: true, name: devices[gadget].name, closed: false } });
   // 본체를 기다리던 연출이 있으면 마지막 모습으로 맞추는 대신 처음부터 보여 준다.
   if (gadget === 'stand' || !motion.release()) sync(gadget);
   // 다 끄지 못했다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
@@ -288,11 +303,11 @@ async function reconnect(gadget: Gadget) {
 }
 
 async function recall(gadget: Gadget) {
-  const { known, closed } = state.gadgets[gadget];
-  if (!(await devices[gadget].recall(known && !closed))) return;
-  // 찾는 사이에 사용자가 끊었을 수 있어서 closed는 지금 것을 쓴다.
-  remember({ [gadget]: { ...state.gadgets[gadget], known: true } });
-  await reconnect(gadget);
+  const { name, closed } = state.gadgets[gadget];
+  const device = devices[gadget];
+  if (!name || !(await device.recall(name, !closed))) return;
+  // 찾는 사이에 사용자가 기기를 다시 고르기 시작했으면 그만둔다.
+  if (devices[gadget] === device) await reconnect(gadget);
 }
 
 /** 화면이 하는 요청은 모두 여기로 온다. 화면은 명령의 바이트를 모른다. */
@@ -317,7 +332,9 @@ export const remote = {
     if (device.link === 'connecting') return;
     update({ failed: null });
     try {
-      if (!device.remembered) await device.choose();
+      const { known, name } = state.gadgets[gadget];
+      // 아직 정하지 않은 기기는 잘못 골랐을 수 있어서, 연결한 적이 있어도 다시 고르게 한다.
+      if (!known || !device.remembered) await device.choose(name, state.gadgets[otherOf(gadget)].name);
       else if (!(await device.reconnect()) && device.link === 'lost') update({ failed: gadget });
     } catch (error) {
       console.warn(error);
@@ -332,10 +349,38 @@ export const remote = {
   },
 
   disconnect(gadget: Gadget) {
-    remember({ [gadget]: { known: true, closed: true } });
+    remember({ [gadget]: { ...state.gadgets[gadget], closed: true } });
     // LED가 섞인 채로 남지 않게 한다. 섞이지 않았으면 다시 보내지 않아야 조명이 처음부터 다시 움직이지 않는다.
     if (state.sweeping || state.showing) settle([gadget]);
     void devices[gadget].disconnect();
+  },
+
+  /** 처음 고른 기기에 켠 빨간 불이 본체에서 보였는지. 아니면 그 기기를 연결된 채로 베이스 자리에 옮긴다. */
+  answerBody(yes: boolean) {
+    if (state.gadgets.body.known || devices.body.link !== 'on') return;
+    if (!yes) {
+      devices = { body: devices.stand, stand: devices.body };
+      update({ body: state.stand, stand: state.body, unapplied: { body: state.unapplied.stand, stand: state.unapplied.body } });
+    }
+    const gadget = yes ? 'body' : 'stand';
+    // 켤 조명이 아직 없으면 확인하느라 켠 빨간 불만 끈다.
+    if (!state.light) paint(gadget, BLACK);
+    settleIn(gadget);
+  },
+
+  /** 본체와 베이스를 모두 잊고 처음 연결부터 다시 한다. 조명은 그대로 남는다. */
+  forgetGadgets() {
+    timer.clear();
+    motion.stop();
+    const before = Object.values(devices);
+    devices = { body: newDevice(), stand: newDevice() };
+    connectedThisSession.clear();
+    remember(NO_GADGETS);
+    update({ body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false } });
+    for (const device of before) {
+      device.dropWaiting();
+      void device.disconnect();
+    }
   },
 
   postponeStand() {

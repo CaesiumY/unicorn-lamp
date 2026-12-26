@@ -87,7 +87,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 }
 
 .backup { position: relative; }
-.backup button {
+.wide, .backup button {
   width: 100%;
   min-height: 58px;
   padding: 0 16px;
@@ -99,6 +99,12 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .backup [role='status'] { font-size: 15px; color: #C3C3C6; }
 .saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
 .restored-note:not(:empty) { padding: 0 16px 10px; }
+
+.auto { position: relative; }
+.auto > p { padding: 10px 16px 0; font-size: 16px; line-height: 1.5; }
+.auto ol { margin: 8px 0 6px; padding: 0 16px 0 36px; font-size: 15px; line-height: 1.6; color: #C3C3C6; }
+.auto code { font: inherit; color: #FFFFFF; overflow-wrap: anywhere; user-select: all; }
+.auto [role='status'] { position: absolute; right: 22px; bottom: 6px; padding: 0; font-size: 15px; line-height: 58px; color: #C3C3C6; pointer-events: none; }
 
 .alert {
   flex-shrink: 0;

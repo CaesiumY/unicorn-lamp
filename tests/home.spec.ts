@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, openConnected, reopenConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openConnected, reopenConnected, test } from './app.ts';
 
 const lightWindow = (page: Page) => page.locator('.window');
 
@@ -22,6 +22,7 @@ async function drag(page: Page, dx: number, dy = 0) {
 
 test('빛 창을 옆으로 밀면 민 만큼만 밝기가 바뀌고 다음 조명에도 이어진다', async ({ page, body }) => {
   await lit(page);
+  await expect.poll(async () => (await body.commands()).at(-1)).toBe(BLUE_BREATHING);
   await body.forget();
   // 창의 폭 가운데 (폭 - 34px)이 밝기 99칸이고, 처음 8px는 스친 것인지 가리는 데 쓴다.
   const { width } = (await lightWindow(page).boundingBox())!;
@@ -43,6 +44,7 @@ test('빛 창을 옆으로 밀면 민 만큼만 밝기가 바뀌고 다음 조�
 
 test('빛 창을 누르거나 스치기만 하면 밝기가 바뀌지 않는다', async ({ page, body }) => {
   await lit(page);
+  await expect.poll(async () => (await body.commands()).at(-1)).toBe(BLUE_BREATHING);
   await body.forget();
   await lightWindow(page).click({ position: { x: 20, y: 20 } });
   await drag(page, 6);

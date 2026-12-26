@@ -96,14 +96,6 @@ test.describe('허락해 둔 기기를 찾는 데 오래 걸려도', () => {
   });
 });
 
-test.describe('앱에는 기록이 없어도 휴대폰이 허락해 둔 본체는', () => {
-  test.use({ fake: { remembers: true, remembered: ['본체'] } });
-  test('저절로 연결된다', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
-  });
-});
-
 test('자동 연결이 막힌 휴대폰에서 다시 열면 연결하기가 보이고, 베이스도 한 번에 연결한다', async ({ page }) => {
   await openBothConnected(page);
   await page.reload();
@@ -328,7 +320,7 @@ test('조명이 안 바뀐 채 밝기만 바뀌면 알림이 남는다', async (
 test('밀려서 보내지 않은 명령은 답이 없다고 치지 않는다', async ({ page, body }) => {
   await stopClock(page);
   await openConnected(page);
-  await page.clock.runFor(100);
+  await page.clock.runFor(500);
   await body.forget();
   for (const name of ['레드 플로우', '화이트 솔리드', '블루 브리딩']) await button(page, name).click();
   await page.clock.runFor(5_000);
