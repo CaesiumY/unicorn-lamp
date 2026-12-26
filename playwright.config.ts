@@ -15,7 +15,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: {
-    command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+    command: `pnpm build && pnpm preview --port ${port} --strictPort`,
     url,
     reuseExistingServer: false,
   },
