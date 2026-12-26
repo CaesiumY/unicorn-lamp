@@ -74,7 +74,9 @@ export type Light = BasicLight & {
   /** 내 조명에만 있다. 이름은 겹칠 수 있어서 이것으로 구별한다. */
   id?: string;
 };
-export type SavedLight = Light & { id: string };
+/** 만들어 저장할 수 있는 조명. 연출은 만들 수 없다. */
+export type MadeLight = Exclude<Light, { kind: '연출' }>;
+export type SavedLight = MadeLight & { id: string };
 
 // 실물에서 확인한 속도와 방향.
 const PACE = { speed: 88, direction: 0 } as const;

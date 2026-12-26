@@ -1,6 +1,6 @@
 import { Button } from '@base-ui/react/button';
 import { useEffect, useRef, useState } from 'react';
-import { BASIC_LIGHTS, COLORS, EFFECT_NAMES, MIXES, TARGETS, type Effect, type Light, type Mix } from '../light/light.ts';
+import { BASIC_LIGHTS, COLORS, EFFECT_NAMES, MIXES, TARGETS, type Effect, type Light, type MadeLight, type Mix } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
@@ -25,7 +25,7 @@ const colorName = (color: string) => Object.entries(COLORS).find(([, hex]) => he
 const autoName = ({ kind, color, effect, mix }: Form) =>
   kind === '한 가지 색' ? `${colorName(color) ?? '내 색'} ${effect}` : MIXES[mix].name;
 
-function lightFrom(form: Form): Light {
+function lightFrom(form: Form): MadeLight {
   const { kind, color, effect, mix, speed, direction, bright, target, typed } = form;
   const common = { name: typed.trim() || autoName(form), speed, direction, bright, target };
   return kind === '한 가지 색' ? { ...common, kind, color, effect } : { ...common, kind, mix };

@@ -1,6 +1,6 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
-import { changeCommands, lightCommand, type BasicLight, type Light, type SavedLight, type ShowName } from './light/light.ts';
+import { changeCommands, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
@@ -295,7 +295,7 @@ export const remote = {
   },
 
   /** 만든 조명을 내 조명 맨 뒤에 넣고 켜 둔다. */
-  saveNew(light: Light) {
+  saveNew(light: MadeLight) {
     const added = { ...light, id: crypto.randomUUID() };
     const saved = [...state.saved, added];
     change({ ...lightsWith(added), draft: null, saved, on: true });
