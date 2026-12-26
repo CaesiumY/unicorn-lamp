@@ -6,7 +6,7 @@ const MINUTE = 60_000;
 const RED_FLOW = /^55 AA 02 0B 01 05 23 FF 38 00 00 00 (..) 58 00 00 00$/;
 const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
 
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const left = (page: Page) => page.getByRole('timer');
 const press = (page: Page, name: string) => button(page, name).click();
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -196,6 +196,41 @@ test('끝날 때 켜지는 중이어도 꺼진다', async ({ page, body }) => {
   await page.clock.runFor(6000);
   await expect(page.getByText('불을 껐어요')).toBeVisible();
   expect(await body.leds()).toEqual(DARK);
+});
+
+test('이어서 재생과 연출이 도는 중이어도 꺼지고, 더 켜지지 않는다', async ({ page, body, stand }) => {
+  await runUntil(page, 60);
+  await press(page, '조명 바꾸기');
+  await page.getByRole('tab', { name: '연출' }).click();
+  await page.getByRole('tabpanel', { name: '연출' }).getByRole('button', { name: '이어서 재생' }).click();
+  await page.clock.runFor(MINUTE - 100);
+  expect((await body.state()).bright).toBeLessThan(5);
+  await page.clock.runFor(10 * MINUTE);
+  await expect(page.getByText('불을 껐어요')).toBeVisible();
+  for (const gadget of [body, stand]) expect(await gadget.leds()).toEqual(DARK);
+  await press(page, '조명 바꾸기');
+  await expect(button(page, '멈추기')).toHaveCount(0);
+  await press(page, '켜기');
+  await page.clock.runFor(2500);
+  for (const gadget of [body, stand]) {
+    expect((await gadget.state()).bright).toBe(80);
+    expect(await gadget.leds()).not.toContain('#000000');
+  }
+});
+
+test('조명을 고치는 중에 끝나면 꺼진 첫 화면으로 돌아오고, 켜도 고치는 화면이 다시 열리지 않는다', async ({ page, body }) => {
+  await runUntil(page, 60);
+  await press(page, '조명 바꾸기');
+  await press(page, '블루 브리딩 고치기');
+  await press(page, '핑크');
+  await page.clock.runFor(61_000);
+  expect(await body.leds()).toEqual(DARK);
+  await press(page, '조명 바꾸기');
+  await expect(page.getByText('꺼져 있어요')).toBeVisible();
+  await press(page, '켜기');
+  await page.clock.runFor(2500);
+  await expect(button(page, '끄기')).toBeVisible();
+  expect((await body.leds())[0]).toBe('#2B5BFF');
 });
 
 test('조명을 만드는 중에 끝나도 꺼지고, 고르던 것은 남는다', async ({ page, body }) => {

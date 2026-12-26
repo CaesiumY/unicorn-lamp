@@ -58,7 +58,7 @@ test('내보낸 파일을 다시 불러오면 조명과 순서가 그대로다',
   await expect(section(page)).toContainText('조명 3개를 더했어요');
   expect(await exportFile(page)).toEqual(file);
   await showMine(page);
-  await expect(mine(page).getByRole('button')).toHaveText(['블루 브리딩', '그린 스택', '트라이컬러 퍼플', '조명 만들기']);
+  await expect(mine(page).locator('.light')).toHaveText(['블루 브리딩', '그린 스택', '트라이컬러 퍼플', '조명 만들기']);
 });
 
 test('똑같은 조명은 건너뛰고, 있던 조명은 남는다', async ({ page }) => {
@@ -78,7 +78,7 @@ test('똑같은 조명은 건너뛰고, 있던 조명은 남는다', async ({ pa
   await expect(section(page)).toContainText('새로 더할 조명이 없어요');
 
   await showMine(page);
-  await expect(mine(page).getByRole('button')).toHaveText(['블루 브리딩', '자기 전', '자기 전', '조명 만들기']);
+  await expect(mine(page).locator('.light')).toHaveText(['블루 브리딩', '자기 전', '자기 전', '조명 만들기']);
   await mine(page).getByRole('button', { name: '자기 전' }).nth(1).click();
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(1);
   await expect(page.getByText('밝기 20%')).toBeVisible();
@@ -90,6 +90,7 @@ for (const [what, content, reason] of [
   ['조명 목록이 없는 파일', { version: 1 }, '백업 파일이 아니에요'],
   ['더 새 버전의 파일', { version: 2, lights: [LIGHT] }, '앱보다 새 버전의 파일이에요'],
   ['하나가 잘못된 파일', fileOf(LIGHT, { ...LIGHT, bright: 0 }), '읽을 수 없는 조명이 있어요'],
+  ['연출이 든 파일', fileOf({ ...LIGHT, name: 'NT-D', kind: '연출' }), '읽을 수 없는 조명이 있어요'],
 ] as const) {
   test(`${what}은 이유를 알리고 아무것도 바꾸지 않는다`, async ({ page }) => {
     await openConnected(page);
@@ -98,7 +99,7 @@ for (const [what, content, reason] of [
     await importFile(page, content);
     await expect(section(page).getByRole('status').last()).toHaveText(reason);
     await showMine(page);
-    await expect(mine(page).getByRole('button')).toHaveText(['블루 브리딩', '조명 만들기']);
+    await expect(mine(page).locator('.light')).toHaveText(['블루 브리딩', '조명 만들기']);
   });
 }
 
@@ -111,5 +112,5 @@ test('저장 공간이 가득 차면 알리고 아무것도 바꾸지 않는다'
   await importFile(page, fileOf(LIGHT));
   await expect(section(page)).toContainText('저장 공간이 가득 찼어요');
   await showMine(page);
-  await expect(mine(page).getByRole('button')).toHaveText(['조명 만들기']);
+  await expect(mine(page).locator('.light')).toHaveText(['조명 만들기']);
 });

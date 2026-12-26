@@ -26,7 +26,8 @@ export function TimerRun({ phase, left, end, sounding }: TimerState) {
 
   function changeLight() {
     // 뒤로 가면 popstate가 끝난 화면을 치운다. 먼저 치우면 밑에 있는 고르는 화면이 잠깐 비친다.
-    if (screen === 'timer') goBack();
+    // 고치던 화면은 불이 꺼지면 닫히므로, 기록에서도 뺀다.
+    if (screen === 'timer' || screen === 'edit') goBack();
     else remote.clearTimer();
   }
 
