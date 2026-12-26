@@ -79,9 +79,11 @@ export class Device {
   /**
    * 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다.
    * wanted가 있으면 그 이름만, 없으면 except를 뺀 모든 본체와 베이스를 보여 준다.
+   * 같은 기기의 앞 연결이 늦게 끊기며 새 연결까지 끊지 않게, ready를 기다린 뒤에 연결한다.
    */
-  async choose(wanted: string | null, except: string | null) {
+  async choose(wanted: string | null, except: string | null, ready: Promise<unknown>) {
     this.#setLink('connecting');
+    const { signal: stop } = this.#stop = new AbortController();
     let device: BluetoothDevice;
     try {
       // exclusionFilters는 아직 타입에 없어서, 변수에 담아 넘긴다.
@@ -96,11 +98,12 @@ export class Device {
       if (error instanceof DOMException && error.name === 'NotFoundError') return false;
       throw error;
     }
-    this.#stop = new AbortController();
     try {
       // 빼 달라는 것을 모르는 옛 브라우저에서는 이미 정한 기기를 또 고를 수 있다.
       if (except && device.name === except) throw new Error('이미 정한 기기');
-      await this.#open(device, this.#stop.signal);
+      await ready;
+      stop.throwIfAborted();
+      await this.#open(device, stop);
       return true;
     } catch (error) {
       this.#setLink('lost');

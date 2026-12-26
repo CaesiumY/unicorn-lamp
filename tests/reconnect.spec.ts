@@ -147,6 +147,7 @@ test('도중에 다시 붙으면 켜져 있던 조명으로 맞춘다', async ({
   await page.clock.install();
   await openConnected(page);
   await button(page, '레드 플로우').click();
+  await expect.poll(async () => (await body.commands()).at(-1)).toBe(RED_FLOW);
   await body.set({ refusals: 1 });
   await body.forget();
   await body.drop();

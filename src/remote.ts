@@ -7,7 +7,7 @@ import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
-import { loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
+import { isUnsorted, loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
@@ -68,6 +68,9 @@ function newDevice() {
 
 let devices: Record<Gadget, Device> = { body: newDevice(), stand: newDevice() };
 
+/** 잊은 기기들의 연결이 모두 끊길 때까지의 약속 */
+let leaving: Promise<unknown> = Promise.resolve();
+
 const otherOf = (gadget: Gadget): Gadget => (gadget === 'body' ? 'stand' : 'body');
 
 function remember(change: Partial<SavedGadgets>) {
@@ -83,8 +86,8 @@ function follow(gadget: Gadget) {
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
   if (state.failed === gadget) update({ failed: null });
-  // 둘 다 정하지 않았으면 무엇을 골랐는지 모른다. 불을 켜고 사용자의 답(answerBody)을 기다린다.
-  if (GADGETS.every((each) => !state.gadgets[each].known)) sendTo(gadget, paintCommands(COLORS.레드, FIRST_BRIGHT));
+  // 무엇을 골랐는지 모르면 불만 켜고 사용자의 답(answerBody)을 기다린다.
+  if (isUnsorted(state.gadgets)) sync(gadget);
   else settleIn(gadget);
 }
 
@@ -130,13 +133,17 @@ function sendTo(gadget: Gadget, commands: Command[]) {
   for (const command of commands) devices[gadget].send(command);
 }
 
-/** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
+/**
+ * 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다.
+ * 켤 조명이 없으면 끈다. 그러지 않으면 확인하느라 켠 빨간 불이 남을 수 있다.
+ */
 function sync(gadget: Gadget) {
   // 남은 순서가 마지막 모습을 덮지 않게 한다.
   if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
-  if (!isLit(gadget)) paint(gadget, BLACK);
-  else if (light) sendTo(gadget, lightCommands(light));
+  if (isUnsorted(state.gadgets)) sendTo(gadget, paintCommands(COLORS.레드, FIRST_BRIGHT));
+  else if (light && isLit(gadget)) sendTo(gadget, lightCommands(light));
+  else paint(gadget, BLACK);
 }
 
 /** 그 기기에 지금 보여야 하는 조명. 꺼져 있어야 하면 null */
@@ -334,11 +341,12 @@ export const remote = {
     try {
       const { known, name } = state.gadgets[gadget];
       // 아직 정하지 않은 기기는 잘못 골랐을 수 있어서, 연결한 적이 있어도 다시 고르게 한다.
-      if (!known || !device.remembered) await device.choose(name, state.gadgets[otherOf(gadget)].name);
+      if (!known || !device.remembered) await device.choose(name, state.gadgets[otherOf(gadget)].name, leaving);
       else if (!(await device.reconnect()) && device.link === 'lost') update({ failed: gadget });
     } catch (error) {
       console.warn(error);
-      update({ failed: gadget });
+      // 그사이 기기를 다시 고르기 시작했으면, 그만둔 연결의 실패는 알리지 않는다.
+      if (devices[gadget] === device) update({ failed: gadget });
     }
   },
 
@@ -362,25 +370,23 @@ export const remote = {
       devices = { body: devices.stand, stand: devices.body };
       update({ body: state.stand, stand: state.body, unapplied: { body: state.unapplied.stand, stand: state.unapplied.body } });
     }
-    const gadget = yes ? 'body' : 'stand';
-    // 이 기기에 켤 조명이 없으면 sync가 아무것도 보내지 않으므로, 확인하느라 켠 빨간 불을 여기서 끈다.
-    if (!lightOf(gadget)) paint(gadget, BLACK);
-    settleIn(gadget);
+    settleIn(yes ? 'body' : 'stand');
   },
 
-  /** 본체와 베이스를 모두 잊고 처음 연결부터 다시 한다. 조명은 그대로 남는다. */
+  /**
+   * 본체와 베이스를 모두 끄고 잊은 뒤, 처음 연결부터 다시 한다. 조명은 그대로 남는다.
+   * 켜 둔 채로 두면 처음부터 빨간 본체를 확인하느라 켠 불로 잘못 볼 수 있다.
+   */
   forgetGadgets() {
     timer.clear();
     motion.stop();
+    GADGETS.forEach((gadget) => paint(gadget, BLACK));
     const before = Object.values(devices);
     devices = { body: newDevice(), stand: newDevice() };
     connectedThisSession.clear();
     remember(NO_GADGETS);
     update({ body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false } });
-    for (const device of before) {
-      device.dropWaiting();
-      void device.disconnect();
-    }
+    leaving = Promise.all(before.map((device) => device.disconnect()));
   },
 
   postponeStand() {

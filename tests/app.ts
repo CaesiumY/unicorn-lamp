@@ -8,7 +8,7 @@ import {
 export { expect, UNKNOWN_COLOR };
 
 const DEFAULTS: FakeOptions = {
-  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, picks: '본체', gadgets: {},
+  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, picks: '본체', excludes: true, gadgets: {},
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
@@ -30,7 +30,7 @@ class GadgetHandle {
     return this.page.evaluate((name) => { window.fakeBluetooth.gadgets[name].received.length = 0; }, this.name);
   }
 
-  /** 본체인지 확인하느라 켠 불이 꺼질 때까지 기다린 뒤, 여기까지 받은 명령을 지운다. */
+  /** 켠 조명이 없는 채로 연결된 기기가 꺼질 때까지 기다린 뒤, 여기까지 받은 명령을 지운다. */
   async forgetCheck() {
     await expect.poll(async () => (await this.commands()).at(-1)).toMatch(/^55 AA 08 37( 00){51} /);
     await this.forget();
@@ -66,6 +66,10 @@ class GadgetHandle {
 
 /** 블루 브리딩을 밝기 80으로 켜는 명령. */
 export const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
+
+/** 이제부터 고르는 창에서 사용자가 고를 기기를 정한다. */
+export const willPick = (page: Page, name: GadgetName) =>
+  page.evaluate((name) => { window.fakeBluetooth.options.picks = name; }, name);
 
 export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 

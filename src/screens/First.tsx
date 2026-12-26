@@ -1,5 +1,6 @@
 import { Button } from '@base-ui/react/button';
 import type { Link } from '../device/device.ts';
+import { Alert } from './Alert.tsx';
 import { remote, type Gadget } from '../remote.ts';
 
 const COPY = {
@@ -30,7 +31,7 @@ export function First({ gadget, link, failed, standFirst = false }: Props) {
         {connecting ? '연결하는 중' : '연결하기'}
       </Button>
       {/* 본체를 연결할 때도 자리를 남겨, 다음 단계에서 "연결하기"가 움직이지 않게 한다. */}
-      {standFirst ? (
+      {standFirst || (gadget === 'body' && link === 'retrying') ? (
         <Button className="later" onClick={remote.forgetGadgets}>처음부터 다시</Button>
       ) : (
         <Button className="later" style={{ visibility: gadget === 'stand' ? 'visible' : 'hidden' }} onClick={remote.postponeStand}>
@@ -42,12 +43,13 @@ export function First({ gadget, link, failed, standFirst = false }: Props) {
 }
 
 /** 처음 고른 기기가 본체인지 베이스인지 불빛으로 확인한다. */
-export function Check() {
+export function Check({ unlit }: { /** 불을 켜지 못했으면 true */ unlit: boolean }) {
   return (
     <main className="screen">
+      {unlit && <Alert text="불을 켜지 못했어요" action="다시 켜기" onAct={remote.reapply} />}
       <div className="intro">
         <h1>본체가 빨갛게 켜졌나요?</h1>
-        <p>본체와 베이스를 구별하려고 불을 켰어요</p>
+        <p>{unlit ? '불이 켜진 뒤에 답해 주세요' : '본체와 베이스를 구별하려고 불을 켰어요'}</p>
       </div>
       <Button className="primary" onClick={() => remote.answerBody(true)}>네</Button>
       <Button className="later" onClick={() => remote.answerBody(false)}>아니요</Button>

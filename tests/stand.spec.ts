@@ -14,9 +14,9 @@ test('본체를 연결하면 베이스를 묻고, 연결하면 조명이 둘 다
 
   await page.getByRole('button', { name: '연결하기' }).click();
   await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  await stand.forgetCheck();
   await page.getByRole('button', { name: '레드 플로우' }).click();
-  await expect.poll(() => body.commands()).toEqual([RED_FLOW]);
-  await expect.poll(() => stand.commands()).toEqual([HELLO, RED_FLOW]);
+  for (const gadget of [body, stand]) await expect.poll(() => gadget.commands()).toEqual([RED_FLOW]);
 });
 
 for (const [slow, quick] of [['본체', '베이스'], ['베이스', '본체']] as const) {
@@ -35,7 +35,7 @@ for (const [slow, quick] of [['본체', '베이스'], ['베이스', '본체']] a
 test('밝기를 바꾸면 본체와 베이스가 함께 바뀐다', async ({ page, body, stand }) => {
   await openBothConnected(page);
   await body.forgetCheck();
-  await stand.forget();
+  await stand.forgetCheck();
   await page.getByRole('button', { name: '레드 플로우' }).click();
   await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
   await expect(page.getByText('밝기 79%')).toBeVisible();
@@ -134,7 +134,7 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
     await page.clock.install();
     await openBothConnected(page);
     await body.forgetCheck();
-    await stand.forget();
+    await stand.forgetCheck();
     await page.getByRole('button', { name: '설정' }).click();
     await page.getByRole('button', { name: '베이스 연결 끊기' }).click();
     await page.getByRole('button', { name: '본체 연결 끊기' }).click();

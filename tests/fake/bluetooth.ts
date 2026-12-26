@@ -28,6 +28,8 @@ export type FakeOptions = {
   cancelsChooser: boolean;
   /** 고르는 창에 둘 다 나오면 사용자가 고르는 기기 */
   picks: GadgetName;
+  /** false면 exclusionFilters를 모르는 옛 브라우저처럼 군다. */
+  excludes: boolean;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
 
@@ -246,7 +248,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
       const listed = (['본체', '베이스'] as const).filter((key) => {
         const matches = ({ name, namePrefix }: NameFilter) =>
           (name === undefined || name === gadgets[key].name) && gadgets[key].name.startsWith(namePrefix ?? '');
-        return gadgets[key].switches.powered && filters.some(matches) && !exclusionFilters.some(matches);
+        return gadgets[key].switches.powered && filters.some(matches) && !(options.excludes && exclusionFilters.some(matches));
       });
       const found = listed.find((key) => key === options.picks) ?? listed[0];
       // 고를 기기가 없으면 사용자는 창을 닫을 수밖에 없다.

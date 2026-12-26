@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { canUseBluetooth } from '../device/device.ts';
 import { remote } from '../remote.ts';
+import { isUnsorted } from '../store/gadgets.ts';
 import { Check, First } from './First.tsx';
 import { Home, MINE } from './Home.tsx';
 import { Make } from './Make.tsx';
@@ -36,7 +37,7 @@ export function App() {
     // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
     if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} on={making} onSaved={() => setList(MINE)} />;
     if (screen === 'timer') return <TimerPick />;
-    if (!gadgets.body.known && !gadgets.stand.known && body === 'on') return <Check />;
+    if (isUnsorted(gadgets) && body === 'on') return <Check unlit={unapplied.body} />;
     if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} standFirst={gadgets.stand.known} />;
     if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
     return (

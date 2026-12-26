@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { connectFirstBody, expect, openBothConnected, openConnected, press, test } from './app.ts';
+import { connectFirstBody, expect, openBothConnected, openConnected, press, test, willPick } from './app.ts';
 
 const RED = Array(17).fill('#FF2338');
 const BLACK = Array(17).fill('#000000');
@@ -148,4 +148,87 @@ test('자동 연결이 안 되는 휴대폰에서는 설정에서 주소를 복�
   await expect(page.getByText('복사했어요')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText()))
     .toBe('chrome://flags/#enable-web-bluetooth-new-permissions-backend');
+});
+
+test('답하기 전에 끊긴 베이스에 켠 불은, 나중에 베이스로 연결하면 꺼진다', async ({ page, stand }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await expect.poll(() => stand.leds()).toEqual(RED);
+  await stand.set({ refusals: 1 });
+  await stand.drop();
+  await expect(page.getByRole('button', { name: '연결하는 중' })).toBeVisible();
+  await press(page, '처음부터 다시');
+  await willPick(page, '본체');
+  await stand.set({ refusals: 0 });
+  await connectFirstBody(page);
+  await press(page, '연결하기');
+  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await page.clock.runFor(500);
+  expect(await stand.leds()).toEqual(BLACK);
+});
+
+test('연결하는 도중 처음부터 다시를 누르면, 그만둔 연결의 실패를 알리지 않는다', async ({ page, body }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await press(page, '아니요');
+  await body.set({ hangs: true });
+  await press(page, '연결하기');
+  await expect(page.getByRole('button', { name: '연결하는 중' })).toBeVisible();
+  await press(page, '처음부터 다시');
+  await expect(page.getByRole('button', { name: '연결하기' })).toBeEnabled();
+  await page.clock.runFor(11_000);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('빨간 불을 켜지 못하면 알리고, 다시 켤 수 있다', async ({ page, body }) => {
+  await page.addInitScript(() => { window.fakeBluetooth.gadgets.본체.switches.rejects = true; });
+  await page.goto('/');
+  await press(page, '연결하기');
+  await expect(page.getByRole('alert')).toContainText('불을 켜지 못했어요');
+  await expect(page.getByText('불이 켜진 뒤에 답해 주세요')).toBeVisible();
+  await body.set({ rejects: false });
+  await press(page, '다시 켜기');
+  await expect.poll(() => body.leds()).toEqual(RED);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await press(page, '네');
+  await expect(title(page)).toHaveText('베이스도 연결할까요?');
+});
+
+test('기기 다시 고르기를 누르면 켜 둔 불을 끄고 끊는다', async ({ page, body, stand }) => {
+  await openBothConnected(page);
+  await press(page, '레드 브리딩');
+  for (const gadget of [body, stand]) await expect.poll(() => gadget.leds()).toEqual(RED);
+  await press(page, '설정');
+  await press(page, '기기 다시 고르기');
+  // 끊기는 사이에 바로 골라도 새 연결이 함께 끊기지 않는다.
+  await press(page, '연결하기');
+  await expect(title(page)).toHaveText('본체가 빨갛게 켜졌나요?');
+  await expect.poll(() => body.leds()).toEqual(RED);
+  expect(await stand.state()).toMatchObject({ connected: false, leds: BLACK });
+  expect((await body.state()).connected).toBe(true);
+});
+
+test.describe('이미 정한 기기를 빼지 못하는 옛 브라우저에서', () => {
+  test.use({ fake: { excludes: false } });
+  test('본체를 베이스로 또 고르면 연결하지 않고 다시 고르게 한다', async ({ page, body }) => {
+    await page.goto('/');
+    await connectFirstBody(page);
+    await press(page, '연결하기');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    expect((await body.state()).connected).toBe(true);
+    await willPick(page, '베이스');
+    await press(page, '연결하기');
+    await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  });
+});
+
+test('저장된 이름이 깨져 있으면 처음 연결부터 시작한다', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('gadgets', '{"body":{"known":true,"name":3}}'));
+  await page.goto('/');
+  await expect(title(page)).toHaveText('본체를 연결해 주세요');
+  await expect(page.getByRole('tab')).toHaveCount(0);
 });

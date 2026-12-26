@@ -4,6 +4,7 @@ import type { Link } from '../device/device.ts';
 import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import type { TimerState } from '../timer/timer.ts';
+import { Alert } from './Alert.tsx';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { openScreen } from './navigation.ts';
@@ -119,15 +120,6 @@ export function Home(props: Props) {
         ))}
       </Tabs.Root>
     </main>
-  );
-}
-
-function Alert({ text, action, onAct }: { text: string; action: string; onAct: () => void }) {
-  return (
-    <div className="alert" role="alert">
-      <span>{text}</span>
-      <Button onClick={onAct}>{action}</Button>
-    </div>
   );
 }
 

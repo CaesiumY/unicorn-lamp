@@ -27,12 +27,18 @@ export const NO_GADGETS: SavedGadgets = {
   standPostponed: false,
 };
 
+/** 본체도 베이스도 정하지 않았으면 true. 이때 연결된 기기는 어느 쪽인지 확인하는 중이다. */
+export const isUnsorted = ({ body, stand }: SavedGadgets) => !body.known && !stand.known;
+
 export function loadGadgets(): SavedGadgets {
   const saved = readStored(KEY) as any;
   const gadget = (key: 'body' | 'stand'): SavedGadget => {
     const value = saved?.[key];
     if (value?.known !== true) return NO_GADGETS[key];
-    return { known: true, name: typeof value.name === 'string' ? value.name : FIRST_VERSION_NAMES[key], closed: value.closed === true };
+    const name = value.name === undefined ? FIRST_VERSION_NAMES[key] : value.name;
+    // 이름이 깨졌으면 어느 기기인지 알 수 없으니 다시 고르게 한다.
+    if (typeof name !== 'string' || !name) return NO_GADGETS[key];
+    return { known: true, name, closed: value.closed === true };
   };
   return { body: gadget('body'), stand: gadget('stand'), standPostponed: saved?.standPostponed === true };
 }

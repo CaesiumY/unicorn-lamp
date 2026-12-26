@@ -25,10 +25,12 @@ export function AutoConnect() {
         <ol>
           <li>Chrome 주소창에 <code>{ADDRESS}</code> 붙여넣기</li>
           <li>Enabled로 바꾸고 Relaunch 누르기</li>
-          <li>앱을 다시 열어 한 번만 더 연결하기</li>
+          <li>앱을 다시 열어 본체와 베이스를 한 번씩 더 연결하기</li>
         </ol>
-        <Button className="wide" onClick={copy}>주소 복사</Button>
-        <span role="status">{copied}</span>
+        <div className="copy">
+          <Button className="wide" onClick={copy}>주소 복사</Button>
+          <span role="status">{copied}</span>
+        </div>
       </section>
     </>
   );
