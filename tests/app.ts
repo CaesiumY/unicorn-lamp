@@ -1,0 +1,113 @@
+import { test as base, expect, type Page } from '@playwright/test';
+import { installFakeAudio } from './fake/audio.ts';
+import {
+  installFakeBluetooth, UNKNOWN_COLOR,
+  type FakeOptions, type GadgetName, type GadgetSwitches,
+} from './fake/bluetooth.ts';
+
+export { expect, UNKNOWN_COLOR };
+
+const DEFAULTS: FakeOptions = {
+  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, gadgets: {},
+};
+
+/** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
+class GadgetHandle {
+  constructor(private page: Page, private name: GadgetName) {}
+
+  /** 받은 명령과 받은 시각(ms). */
+  received() {
+    return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].received, this.name);
+  }
+
+  /** 받은 명령만. 예: '55 AA 01 01 00 00 00' */
+  async commands() {
+    return (await this.received()).map(({ hex }) => hex);
+  }
+
+  /** 여기까지 받은 명령을 지운다. */
+  forget() {
+    return this.page.evaluate((name) => { window.fakeBluetooth.gadgets[name].received.length = 0; }, this.name);
+  }
+
+  /** 연결을 시도받은 시각(ms). */
+  attempts() {
+    return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].attempts, this.name);
+  }
+
+  state() {
+    return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].state, this.name);
+  }
+
+  async leds() {
+    return (await this.state()).leds;
+  }
+
+  set(switches: Partial<Omit<GadgetSwitches, 'powered'>>) {
+    return this.page.evaluate(({ name, switches }) => {
+      Object.assign(window.fakeBluetooth.gadgets[name].switches, switches);
+    }, { name: this.name, switches });
+  }
+
+  setPower(on: boolean) {
+    return this.page.evaluate(({ name, on }) => window.fakeBluetooth.gadgets[name].setPower(on), { name: this.name, on });
+  }
+
+  drop() {
+    return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].drop(), this.name);
+  }
+}
+
+/** 블루 브리딩을 밝기 80으로 켜는 명령. */
+export const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
+
+export const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+
+type Fixtures = {
+  /** test.use({ fake: { ... } })로 앱을 열기 전 가짜 기기의 처음 모습을 정한다. */
+  fake: Partial<FakeOptions>;
+  body: GadgetHandle;
+  stand: GadgetHandle;
+};
+
+export const test = base.extend<Fixtures>({
+  fake: [{}, { option: true }],
+  page: async ({ page, fake }, use) => {
+    await page.addInitScript(installFakeBluetooth, { options: { ...DEFAULTS, ...fake }, unknownColor: UNKNOWN_COLOR });
+    await page.addInitScript(installFakeAudio);
+    await use(page);
+  },
+  body: async ({ page }, use) => use(new GadgetHandle(page, '본체')),
+  stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
+});
+
+/** 앱을 열고 본체를 연결한 뒤, 베이스는 미루고 첫 화면까지 간다. */
+export async function openConnected(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await page.getByRole('button', { name: '나중에' }).click();
+  await expect(page.getByRole('status')).toHaveText('본체 연결됨');
+}
+
+/** 앱을 열고 본체와 베이스를 차례로 연결해 첫 화면까지 간다. */
+export async function openBothConnected(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+}
+
+/** 한 번 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 본체를 연결한다. */
+export async function reopenConnected(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
+}
+
+/** 본체와 베이스를 모두 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 둘 다 연결한다. */
+export async function reopenBothConnected(page: Page) {
+  await reopenConnected(page);
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+}
