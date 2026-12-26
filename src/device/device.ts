@@ -28,6 +28,9 @@ export const canRecall = () => Boolean(navigator.bluetooth?.getDevices);
  */
 export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 
+/** 같은 기기를 두 Device가 잇달아 쓸 수 있다. 마지막에 연결을 시도한 쪽만 끊을 수 있게 기억한다. */
+const owners = new WeakMap<BluetoothRemoteGATTServer, Device>();
+
 /** 바꾸려고 고른 기기가 지금 쓰는 기기일 때 던진다. */
 export class SameDevice extends Error {}
 
@@ -206,6 +209,7 @@ export class Device {
   async #open(device: BluetoothDevice, stop: AbortSignal) {
     const gatt = device.gatt!;
     this.#gatt = gatt;
+    owners.set(gatt, this);
     device.addEventListener('gattserverdisconnected', this.#lose);
     try {
       const { writer, notifier } = await within(CONNECT_MS, this.#prepare(gatt), stop);
@@ -238,7 +242,7 @@ export class Device {
     const server = await gatt.connect();
     if (this.#gatt !== gatt) {
       // 포기한 뒤에 늦게 붙었다. 두면 앱도 다른 앱도 못 쓰는 연결로 남는다.
-      gatt.disconnect();
+      this.#hangUp(gatt);
       throw new Error('포기한 연결');
     }
     const service = await server.getPrimaryService(SERVICE);
@@ -261,7 +265,12 @@ export class Device {
     this.#replies = null;
     const gatt = this.#gatt;
     this.#gatt = null;
-    gatt?.disconnect();
+    if (gatt) this.#hangUp(gatt);
+  }
+
+  /** 다른 Device가 이어서 쓰고 있지 않을 때만 끊는다. */
+  #hangUp(gatt: BluetoothRemoteGATTServer) {
+    if (owners.get(gatt) === this) gatt.disconnect();
   }
 
   #setLink(link: Link) {

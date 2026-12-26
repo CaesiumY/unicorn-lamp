@@ -350,7 +350,11 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   border-radius: 28px;
   background: #202027;
 }
-.colors { display: grid; grid-template-columns: repeat(7, 1fr); }
+/* 한 줄에 일곱 개까지 놓되, 좁으면 줄을 더 나눠 44px를 지킨다. */
+.colors {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(44px, 100% / 8 + 1px), 1fr));
+}
 .color { position: relative; display: grid; place-items: center; height: 48px; }
 .color span { width: 32px; height: 32px; border-radius: 16px; }
 .color[aria-pressed='true'] span, .color[data-picked] span { box-shadow: 0 0 0 3px #202027, 0 0 0 6px #FFFFFF; }
@@ -413,6 +417,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-variant-numeric: tabular-nums;
 }
 .timer-run :is(.left, .ended) { font-size: 72px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; }
+/* 이미 아주 큰 글자라, 휴대폰의 글자 크기를 따라 더 키우지 않는다. */
+.timer-run .left { text-size-adjust: none; }
 .timer-run .ended { font-size: 30px; }
 .timer-run [role='alert'] span { display: block; }
 .timer-actions { flex-shrink: 0; display: flex; gap: 8px; }

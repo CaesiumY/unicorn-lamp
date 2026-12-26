@@ -52,14 +52,14 @@ export function Settings({ links, known, notices }: Props) {
                     aria-label={`${name} 바꾸기`}
                     disabled={changing || link === 'connecting'}
                     focusableWhenDisabled
-                    onClick={() => { setSwaps(0); void remote.replace(gadget); }}
+                    onClick={async () => { if (await remote.replace(gadget)) setSwaps(0); }}
                   >
                     바꾸기
                   </Button>
                 )}
                 <Button
                   aria-label={`${name} ${action}`}
-                  disabled={link === 'connecting'}
+                  disabled={link === 'connecting' || (!closable && notice === 'replacing')}
                   focusableWhenDisabled
                   onClick={() => (closable ? remote.disconnect(gadget) : remote.connect(gadget))}
                 >

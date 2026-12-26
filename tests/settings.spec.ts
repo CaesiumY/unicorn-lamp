@@ -242,6 +242,25 @@ test.describe('시계를 멈추고', () => {
     await expect(page.getByRole('button', { name: '이어서 재생' })).toBeVisible();
   });
 
+  test('포기한 연결이 늦게 붙어도, 다시 고른 연결을 끊지 않는다', async ({ page, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '설정');
+    await newBody.set({ hangs: true });
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(10_020);
+    await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+    await press(page, '본체 바꾸기');
+    // 가짜 기기는 시도마다 50ms 간격으로 붙을 수 있는지 본다. 나중 시도가 먼저 붙게 시각을 맞춘다.
+    await page.clock.runFor(40);
+    await newBody.set({ hangs: false });
+    await page.clock.runFor(20);
+    await expect(row(page, '본체')).toHaveText('연결됨');
+    await page.clock.runFor(500);
+    await expect(row(page, '본체')).toHaveText('연결됨');
+    expect(await newBody.state()).toMatchObject({ connected: true });
+    expect(await newBody.attempts()).toHaveLength(2);
+  });
+
   test('한쪽에만 켠 조명은 맞바꾸면 새 자리를 따라간다', async ({ page, body, stand, newBody }) => {
     await openStopped(page, newBody);
     await press(page, '블루 브리딩');
@@ -348,4 +367,27 @@ test('보통 글자에서는 어떤 상태든 버튼이 이름과 같은 줄에 
   await body.set({ hangs: false, refusals: 1 });
   await press(page, '본체 연결');
   await inLine('연결하지 못했어요');
+});
+
+test('바꾸는 동안에는 같은 기기의 연결을 누를 수 없다', async ({ page, stand }) => {
+  await openBothConnected(page);
+  await page.reload();
+  await press(page, '설정');
+  await stand.set({ hangs: true });
+  await willPick(page, '베이스');
+  await press(page, '베이스 바꾸기');
+  await expect(row(page, '베이스')).toHaveText('바꾸는 중');
+  await expect(page.getByRole('button', { name: '베이스 연결', exact: true })).toBeDisabled();
+  await stand.set({ hangs: false });
+  await expect(row(page, '베이스')).toHaveText('연결됨');
+});
+
+test('바꾸려다 고르는 창을 닫으면 맞바꾼 것을 잊지 않는다', async ({ page }) => {
+  await openSettings(page);
+  await press(page, '본체와 베이스 맞바꾸기');
+  await page.evaluate(() => { window.fakeBluetooth.options.cancelsChooser = true; });
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('연결됨');
+  await press(page, '본체와 베이스 맞바꾸기');
+  await expect(page.getByText('원래대로 되돌렸어요')).toBeVisible();
 });

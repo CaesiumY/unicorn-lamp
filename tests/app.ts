@@ -110,11 +110,15 @@ export async function expectButtonsFit(page: Page) {
 export async function expectNothingHidden(page: Page) {
   const hidden = await page.evaluate(() => {
     const found: string[] = [];
-    if (document.documentElement.scrollWidth > innerWidth) found.push('화면이 옆으로 넘침');
-    const buttons = [...document.querySelectorAll('button')];
+    const isShown = (el: Element) => getComputedStyle(el).visibility === 'visible';
+    for (const screen of [document.documentElement, ...document.querySelectorAll('main')]) {
+      if (isShown(screen) && screen.scrollWidth > screen.clientWidth) found.push('화면이 옆으로 넘침');
+    }
+    const buttons = [...document.querySelectorAll('button')].filter(isShown);
     for (const button of buttons) if (button.scrollWidth > button.clientWidth) found.push(`버튼 글자가 넘침: ${button.textContent}`);
     const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      if (!isShown(node.parentElement!)) continue;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const text of range.getClientRects()) {

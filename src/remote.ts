@@ -429,10 +429,10 @@ export const remote = {
 
   /**
    * 이 자리의 기기를 다른 기기로 바꾼다. 새 기기가 연결된 뒤에야 쓰던 기기를 끄고 끊는다.
-   * 고르는 창을 띄우므로, 누른 자리에서 바로 불러야 한다.
+   * 고르는 창을 띄우므로, 누른 자리에서 바로 불러야 한다. 바꿨으면 true
    */
   async replace(gadget: Gadget) {
-    if (isReplacing()) return;
+    if (isReplacing()) return false;
     const old = devices[gadget];
     const next = newDevice();
     notify(gadget, 'replacing');
@@ -441,7 +441,7 @@ export const remote = {
         except: namedAsOther(gadget), current: old.id, ready: leaving,
       });
       notify(gadget, null);
-      if (!picked) return;
+      if (!picked) return false;
     } catch (error) {
       console.warn(error);
       const same = error instanceof SameDevice;
@@ -449,10 +449,10 @@ export const remote = {
       if (same && devices[gadget].link !== 'on') {
         notify(gadget, null);
         void remote.connect(gadget);
-        return;
+        return false;
       }
       notify(gadget, same ? 'sameDevice' : 'replaceFailed');
-      return;
+      return false;
     }
     // 도는 움직임이 새 기기의 도중부터 이어지지 않게, 멈추고 마지막 모습으로 맞춘다.
     // 본체를 기다리는 움직임은 그대로 두어, 새 본체에서 처음부터 시작하게 한다.
@@ -463,6 +463,7 @@ export const remote = {
     update({ [gadget]: next.link, unapplied: { ...state.unapplied, [gadget]: false } });
     if (moved) sync(otherOf(gadget));
     settleIn(gadget, true);
+    return true;
   },
 
   /** 거꾸로 정한 본체와 베이스를 맞바꾸고, 각자 켜야 할 조명으로 맞춘다. */

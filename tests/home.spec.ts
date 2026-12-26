@@ -141,5 +141,20 @@ for (const large of LARGE_TEXT) {
       expect(box.x + box.width).toBeLessThanOrEqual(large[1].width);
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
     }
+    await page.getByRole('button', { name: '시작' }).click();
+    await expect(page.getByRole('timer')).toHaveText(/^1:59:5|^2:00:00/);
+    await expectNothingHidden(page);
+  });
+}
+
+for (const large of LARGE_TEXT) {
+  test(`${large[0]} 조명 만들기의 색도 44px 이상이다`, async ({ page }) => {
+    await openConnected(page);
+    await enlarge(page, large);
+    await page.getByRole('tab', { name: '내 조명' }).click();
+    await page.getByRole('button', { name: '조명 만들기' }).click();
+    for (const color of await page.locator('.color').all()) {
+      expect((await color.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+    }
   });
 }
