@@ -1,8 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { canUseBluetooth } from '../device/device.ts';
 import { remote } from '../remote.ts';
-import { isUnsorted } from '../store/gadgets.ts';
-import { Check, First } from './First.tsx';
+import { First } from './First.tsx';
 import { Home, MINE } from './Home.tsx';
 import { Make } from './Make.tsx';
 import { useScreen } from './navigation.ts';
@@ -13,7 +12,7 @@ import { TimerRun } from './TimerRun.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, notices, checkLight, unapplied, gadgets, light, on, sweeping, showing, playing, timer, saved, draft } = state;
+  const { gadgets, picking, light, on, sweeping, showing, playing, timer, saved, draft } = state;
   const screen = useScreen();
   // 꺼 둔 채로도 만드는 동안에는 켜진다. 타이머가 끄면 만들던 것도 꺼진다.
   const making = on || draft !== null;
@@ -32,25 +31,12 @@ export function App() {
   );
 
   function beneath() {
-    if (screen === 'settings') return <Settings links={{ body, stand }} known={{ body: gadgets.body.known, stand: gadgets.stand.known }} notices={notices} />;
+    if (screen === 'settings') return <Settings gadgets={gadgets} picking={picking} />;
     if (screen === 'make') return <Make on={making} onSaved={() => setList(MINE)} />;
     // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
     if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} on={making} onSaved={() => setList(MINE)} />;
     if (screen === 'timer') return <TimerPick />;
-    if (!gadgets.body.known) {
-      const checking = isUnsorted(gadgets) && body === 'on';
-      if (checking && checkLight !== 'lighting') return <Check light={checkLight} />;
-      // 불이 켜졌는지 알 때까지는 아직 연결하는 중으로 보인다.
-      return (
-        <First
-          gadget="body"
-          link={checking ? 'connecting' : body}
-          failed={notices.body === 'connectFailed'}
-          stand={gadgets.stand.known ? stand : null}
-        />
-      );
-    }
-    if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={notices.stand === 'connectFailed'} />;
+    if (gadgets.every(({ isNew }) => isNew)) return <First picking={picking} />;
     return (
       <Home
         light={light}
@@ -60,10 +46,8 @@ export function App() {
         playing={playing}
         timer={timer}
         saved={saved}
-        body={body}
-        stand={stand}
-        standWanted={gadgets.stand.known && !gadgets.stand.closed}
-        unapplied={unapplied.body || unapplied.stand}
+        gadgets={gadgets}
+        picking={picking}
         list={list}
         onList={setList}
       />

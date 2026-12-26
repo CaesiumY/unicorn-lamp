@@ -320,14 +320,14 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await openBothConnected(page);
     await page.addInitScript(() => { window.fakeBluetooth.gadgets.베이스.switches.powered = false; });
     await page.reload();
-    await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
+    await expect(page.getByRole('status')).toHaveText(/^기기 1개 연결됨/);
   }
 
   test('앱을 연 뒤로 연결된 적 없는 베이스에 닿지 않으면, 본체만 껐다고 한다', async ({ page, body }) => {
     await runUntil(page, 0, reopenWithoutStand);
     await page.clock.runFor(MINUTE);
-    await expect(ended(page)).toHaveText('본체 불을 껐어요');
-    await expect(page.getByText('베이스는 연결되어 있지 않아요')).toBeVisible();
+    await expect(ended(page)).toHaveText('연결된 기기만 껐어요');
+    await expect(page.getByText('다른 기기는 연결되어 있지 않아요')).toBeVisible();
     expect(await body.leds()).toEqual(DARK);
   });
 
@@ -343,11 +343,11 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await runUntil(page, 60);
     await press(page, '조명 바꾸기');
     await press(page, '설정');
-    await press(page, '베이스 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
     await stand.forget();
     await page.clock.runFor(61_000);
-    await expect(ended(page)).toHaveText('본체 불을 껐어요');
-    await expect(page.getByText('베이스는 연결되어 있지 않아요')).toBeVisible();
+    await expect(ended(page)).toHaveText('연결된 기기만 껐어요');
+    await expect(page.getByText('다른 기기는 연결되어 있지 않아요')).toBeVisible();
     expect(await stand.commands()).toEqual([]);
   });
 
@@ -355,8 +355,8 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await runUntil(page, 60);
     await press(page, '조명 바꾸기');
     await press(page, '설정');
-    await press(page, '본체 연결 끊기');
-    await press(page, '베이스 연결 끊기');
+    await press(page, '기기 1 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
     await page.clock.runFor(61_000);
     await expect(ended(page)).toHaveText('불을 끄지 못했어요');
   });

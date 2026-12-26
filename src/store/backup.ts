@@ -12,7 +12,7 @@ export const writeBackup = (lights: SavedLight[]) =>
 const contentOf = (light: MadeLight) => JSON.stringify([
   light.name, light.kind,
   ...(light.kind === '한 가지 색' ? [light.color.toUpperCase(), light.effect] : [light.mix]),
-  light.speed, light.direction, light.bright, light.target,
+  light.speed, light.direction, light.bright,
 ]);
 
 function parse(text: string): unknown {

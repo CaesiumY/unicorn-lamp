@@ -43,7 +43,6 @@ const LIGHTS = {
 for (const [list, lights] of Object.entries(LIGHTS)) {
   test(`"${list}" 기본 조명 16개를 누르면 본체가 맞는 명령을 받는다`, async ({ page, body }) => {
     await openConnected(page);
-    await body.forgetCheck();
     await page.getByRole('tab', { name: list }).click();
     const panel = page.getByRole('tabpanel', { name: list });
     await expect(panel.locator('.light')).toHaveText(lights.map(([name]) => name));
@@ -60,7 +59,6 @@ for (const [list, lights] of Object.entries(LIGHTS)) {
 
 test('노랑과 주황은 보낼 때만 초록을 줄이고 화면의 색은 그대로다', async ({ page, body }) => {
   await openConnected(page);
-  await body.forgetCheck();
   for (const [name, shown, sent] of [
     ['옐로', 'rgb(255, 208, 43)', '#FFA72B'],
     ['오렌지 마퀴', 'rgb(255, 122, 26)', '#FF621A'],

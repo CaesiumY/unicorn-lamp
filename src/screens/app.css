@@ -43,11 +43,6 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .intro { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; }
 .intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; }
 .intro p span { display: block; }
-/* 도움말이 한 줄이든 두 줄이든 제목이 같은 자리에 있게 한다. */
-.intro h1 + p { min-height: 3em; }
-/* 글자가 커서 나란히 놓기 좁으면 위아래로 나눈다. */
-.answers { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.answers button { flex: 1; width: auto; min-width: max-content; padding: 0 16px; }
 .intro [role='alert'] { color: #FFFFFF; }
 
 .primary {
@@ -62,8 +57,6 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 }
 .primary[data-disabled] { background: #202027; color: #C3C3C6; }
 .primary:focus-visible { outline-offset: 3px; }
-
-.later { flex-shrink: 0; min-height: 52px; border-radius: 26px; background: #2C2C35; font-size: 16px; font-weight: 600; }
 
 .top { flex-shrink: 0; display: flex; align-items: center; height: 44px; padding-left: 8px; }
 .top p { flex: 1; min-width: 0; font-size: 15px; color: #C3C3C6; }
@@ -130,8 +123,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .fill-button svg { flex-shrink: 0; }
 .note { font-size: 15px; line-height: 1.5; color: #C3C3C6; }
 .note span { display: block; }
-.swap { padding: 4px; }
-.swap .note { margin: 0 12px 8px; }
+.add-gadget { padding: 4px; }
+.add-gadget .note:not(:empty) { margin: 8px 12px 4px; }
 
 .auto { padding: 14px 10px 10px; }
 .auto p { margin-inline: 12px; }
@@ -390,7 +383,6 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   border-radius: 13px;
   background: #FFFFFF;
 }
-.choices .tabs { margin-top: 10px; }
 
 /* 타이머 */
 .timer-pick { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px; }

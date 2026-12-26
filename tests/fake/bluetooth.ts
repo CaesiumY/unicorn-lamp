@@ -1,5 +1,4 @@
-/** 새 본체는 킷을 바꿀 때 고를 기기다. 이름이 본체와 같고, 처음에는 꺼져 있다. */
-export type GadgetName = '본체' | '베이스' | '새 본체';
+export type GadgetName = '본체' | '베이스';
 
 export type GadgetSwitches = {
   /** 꺼져 있으면 고르는 창에 안 나오고, 연결도 안 되고, 신호도 없다. */
@@ -27,16 +26,12 @@ export type FakeOptions = {
   recallMs: number;
   /** true면 사용자가 고르는 창을 그냥 닫는다. */
   cancelsChooser: boolean;
-  /** 고르는 창에 둘 다 나오면 사용자가 고르는 기기 */
-  picks: GadgetName;
-  /** false면 exclusionFilters를 모르는 옛 브라우저처럼 군다. */
-  excludes: boolean;
-  /** 블루투스 이름. 처음 값은 앱이 어느 쪽인지 아는 이름이다. */
-  names: Record<'본체' | '베이스', string>;
+  /** 고르는 창에서 사용자가 고르는 기기. 없으면 아직 연결하지 않은 것 가운데 첫째를 고른다. */
+  picks?: GadgetName;
+  /** 블루투스 이름. 다른 기기와 같을 수도 있다. */
+  names?: Record<GadgetName, string>;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
-
-type NameFilter = { name?: string; namePrefix?: string };
 
 export type Received = { at: number; hex: string };
 
@@ -235,26 +230,22 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     }
   }
 
-  const make = (key: GadgetName) =>
-    new Gadget(key, options.names[key === '새 본체' ? '본체' : key], { powered: key !== '새 본체', replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
+  const make = (key: GadgetName, name: string) =>
+    new Gadget(key, options.names?.[key] ?? name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
-    본체: make('본체'),
-    베이스: make('베이스'),
-    '새 본체': make('새 본체'),
+    본체: make('본체', '632-221bedd30f4f8'),
+    베이스: make('베이스', '632-2214e0e594727'),
   };
 
   const remembered = () => new Set<GadgetName>(
     JSON.parse(sessionStorage.getItem(REMEMBERED_KEY) ?? 'null') ?? options.remembered);
 
   const bluetooth = {
-    async requestDevice({ filters, exclusionFilters = [] }: { filters: NameFilter[]; exclusionFilters?: NameFilter[] }) {
+    async requestDevice({ filters }: { filters: { namePrefix: string }[] }) {
       if (!navigator.userActivation.isActive) throw fail('SecurityError', '사용자가 누른 것이 아님');
-      const listed = (['본체', '베이스', '새 본체'] as const).filter((key) => {
-        const matches = ({ name, namePrefix }: NameFilter) =>
-          (name === undefined || name === gadgets[key].name) && gadgets[key].name.startsWith(namePrefix ?? '');
-        return gadgets[key].switches.powered && filters.some(matches) && !(options.excludes && exclusionFilters.some(matches));
-      });
-      const found = listed.find((key) => key === options.picks) ?? listed[0];
+      const listed = (['본체', '베이스'] as const).filter((key) =>
+        gadgets[key].switches.powered && filters.some(({ namePrefix }) => gadgets[key].name.startsWith(namePrefix)));
+      const found = listed.find((key) => key === options.picks) ?? listed.find((key) => !gadgets[key].state.connected) ?? listed[0];
       // 고를 기기가 없으면 사용자는 창을 닫을 수밖에 없다.
       if (options.cancelsChooser || !found) throw fail('NotFoundError', '고르는 창을 닫음');
       sessionStorage.setItem(REMEMBERED_KEY, JSON.stringify([...remembered().add(found)]));

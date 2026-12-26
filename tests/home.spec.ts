@@ -128,7 +128,7 @@ for (const large of LARGE_TEXT) {
     await enlarge(page, large);
     const title = page.getByRole('heading', { level: 1 });
     const whole = () => title.evaluate((el) => el.scrollWidth <= el.clientWidth);
-    await expect(title).toHaveText('본체를 연결해 주세요');
+    await expect(title).toHaveText('기기를 연결해 주세요');
     expect(await whole()).toBe(true);
     await page.getByRole('button', { name: '연결하기' }).click();
     await expect(title).toHaveText('조명을 골라 주세요');

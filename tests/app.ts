@@ -8,8 +8,7 @@ import {
 export { expect, UNKNOWN_COLOR };
 
 const DEFAULTS: FakeOptions = {
-  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, picks: '본체', excludes: true, gadgets: {},
-  names: { 본체: '632-221bedd30f4f8', 베이스: '632-2214e0e594727' },
+  supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, gadgets: {},
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
@@ -29,12 +28,6 @@ class GadgetHandle {
   /** 여기까지 받은 명령을 지운다. */
   forget() {
     return this.page.evaluate((name) => { window.fakeBluetooth.gadgets[name].received.length = 0; }, this.name);
-  }
-
-  /** 켠 조명이 없는 채로 연결된 기기가 꺼질 때까지 기다린 뒤, 여기까지 받은 명령을 지운다. */
-  async forgetCheck() {
-    await expect.poll(async () => (await this.commands()).at(-1)).toMatch(/^55 AA 08 37( 00){51} /);
-    await this.forget();
   }
 
   /** 연결을 시도받은 시각(ms). */
@@ -79,8 +72,6 @@ type Fixtures = {
   fake: Partial<FakeOptions>;
   body: GadgetHandle;
   stand: GadgetHandle;
-  /** 이름이 본체와 같은 다른 킷의 본체. 켜야 고르는 창에 나온다. */
-  newBody: GadgetHandle;
 };
 
 export const test = base.extend<Fixtures>({
@@ -92,7 +83,6 @@ export const test = base.extend<Fixtures>({
   },
   body: async ({ page }, use) => use(new GadgetHandle(page, '본체')),
   stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
-  newBody: async ({ page }, use) => use(new GadgetHandle(page, '새 본체')),
 });
 
 /** 버튼이 모두 화면 옆으로 넘치지 않고, 누르기 쉬운 크기인지. 시험은 화면 밖의 버튼도 누를 수 있어서 따로 잰다. */
@@ -145,38 +135,33 @@ export async function enlarge(page: Page, [, size, text]: (typeof LARGE_TEXT)[nu
   await page.addStyleTag({ content: `html { text-size-adjust: ${text}; }` });
 }
 
-/** 처음 연 앱에서 본체를 골라, 베이스를 묻는 화면까지 간다. */
-export async function connectFirstBody(page: Page) {
-  await press(page, '연결하기');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('베이스도 연결할까요?');
-}
-
-/** 앱을 열고 본체를 연결한 뒤, 베이스는 미루고 첫 화면까지 간다. */
+/** 앱을 열고 본체를 연결해 첫 화면까지 간다. */
 export async function openConnected(page: Page) {
   await page.goto('/');
-  await connectFirstBody(page);
-  await page.getByRole('button', { name: '나중에' }).click();
-  await expect(page.getByRole('status')).toHaveText('본체 연결됨');
+  await press(page, '연결하기');
+  await expect(page.getByRole('status')).toHaveText('연결됨');
 }
 
-/** 앱을 열고 본체와 베이스를 차례로 연결해 첫 화면까지 간다. */
+/** 앱을 열고 본체를 연결한 뒤, 설정에서 베이스를 더하고 첫 화면으로 돌아온다. */
 export async function openBothConnected(page: Page) {
-  await page.goto('/');
-  await connectFirstBody(page);
-  await page.getByRole('button', { name: '연결하기' }).click();
-  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  await openConnected(page);
+  await press(page, '설정');
+  await press(page, '기기 추가');
+  await expect(page.getByRole('button', { name: '기기 2 연결 끊기' })).toBeVisible();
+  await press(page, '뒤로');
+  await expect(page.getByRole('status')).toHaveText('기기 2개 연결됨');
 }
 
-/** 한 번 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 본체를 연결한다. */
+/** 한 번 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 첫 기기를 연결한다. */
 export async function reopenConnected(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: '연결하기' }).click();
-  await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
+  await press(page, '연결하기');
+  await expect(page.getByRole('status')).toHaveText(/연결됨/);
 }
 
-/** 본체와 베이스를 모두 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 둘 다 연결한다. */
+/** 기기 두 개를 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 둘 다 연결한다. */
 export async function reopenBothConnected(page: Page) {
   await reopenConnected(page);
-  await page.getByRole('button', { name: '연결하기' }).click();
-  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  await press(page, '연결하기');
+  await expect(page.getByRole('status')).toHaveText('기기 2개 연결됨');
 }

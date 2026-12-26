@@ -1,4 +1,4 @@
-import { BLUE_BREATHING, connectFirstBody, expect, openConnected, test } from './app.ts';
+import { BLUE_BREATHING, expect, openConnected, test } from './app.ts';
 
 const HELLO = '55 AA 01 01 00 00 00';
 // 색은 초록, 빨강, 파랑 순서. 뒤는 밝기 80(50), 속도 88(58), 방향 0.
@@ -7,21 +7,19 @@ const RED_FLOW = '55 AA 02 0B 01 05 23 FF 38 00 00 00 50 58 00 00 00';
 
 test('처음 열면 안내와 연결하기만 보이고, 연결하면 첫 화면으로 바뀐다', async ({ page, body, stand }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
+  await expect(page.getByRole('heading')).toHaveText('기기를 연결해 주세요');
   await expect(page.getByRole('button')).toHaveText(['연결하기']);
 
-  await connectFirstBody(page);
-  await page.getByRole('button', { name: '나중에' }).click();
+  await page.getByRole('button', { name: '연결하기' }).click();
 
-  await expect(page.getByRole('status')).toHaveText('본체 연결됨');
-  await expect(page.getByText('본체를 연결해 주세요')).toBeHidden();
-  expect((await body.commands())[0]).toBe(HELLO);
+  await expect(page.getByRole('status')).toHaveText('연결됨');
+  await expect(page.getByText('기기를 연결해 주세요')).toBeHidden();
+  expect(await body.commands()).toEqual([HELLO]);
   expect(await stand.commands()).toEqual([]);
 });
 
 test('조명을 누르면 본체가 그 명령을 받고 이름과 켜짐이 보인다', async ({ page, body }) => {
   await openConnected(page);
-  await body.forgetCheck();
   for (const [name, command, color] of [
     ['블루 브리딩', BLUE_BREATHING, '#2B5BFF'],
     ['화이트 솔리드', WHITE_SOLID, '#FFFFFF'],
@@ -40,8 +38,8 @@ test('조명을 누르면 본체가 그 명령을 받고 이름과 켜짐이 보
 test('같은 종류의 명령이 밀리면 마지막 것만, 20ms 이상 띄워 보낸다', async ({ page, body }) => {
   await page.clock.install({ time: 0 });
   await openConnected(page);
-  await body.forgetCheck();
   await page.clock.pauseAt(60_000);
+  await body.forget();
 
   for (const name of ['블루 브리딩', '화이트 솔리드', '레드 플로우']) await page.getByRole('button', { name, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 플로우');
@@ -69,8 +67,8 @@ test.describe('연결을 거부하면', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
     await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
-    await connectFirstBody(page);
-    await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
+    await page.getByRole('button', { name: '연결하기' }).click();
+    await expect(page.getByRole('status')).toHaveText('연결됨');
   });
 });
 
@@ -80,7 +78,7 @@ test.describe('고르는 창을 그냥 닫으면', () => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
     await expect(page.getByRole('button', { name: '연결하기' })).toBeEnabled();
-    await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
+    await expect(page.getByRole('heading')).toHaveText('기기를 연결해 주세요');
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 });

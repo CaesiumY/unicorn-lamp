@@ -2,7 +2,7 @@ import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
 import type { Link } from '../device/device.ts';
 import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
-import { remote } from '../remote.ts';
+import { remote, type Gadget, type Picking } from '../remote.ts';
 import type { TimerState } from '../timer/timer.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf, shownName } from './look.ts';
@@ -19,12 +19,8 @@ type Props = {
   showing: number;
   playing: boolean;
   saved: SavedLight[];
-  body: Link;
-  stand: Link;
-  /** 써 온 베이스이고 직접 끊지 않았으면 true. 끊겨 있으면 알린다. */
-  standWanted: boolean;
-  /** 조명을 바꾸지 못했으면 true */
-  unapplied: boolean;
+  gadgets: Gadget[];
+  picking: Picking | null;
   /** 보고 있는 목록. 아직 고르지 않았으면 null */
   list: string | null;
   onList: (list: string) => void;
@@ -32,31 +28,38 @@ type Props = {
 
 const CONNECTING = { title: '연결하는 중', help: '잠시만 기다려 주세요', action: null };
 
-/** 본체가 연결되어 있지 않을 때 조명 이름 자리에 보이는 말과 버튼. */
+/** 연결된 기기가 하나도 없을 때 조명 이름 자리에 보이는 말과 버튼. */
 const UNLINKED: Record<Exclude<Link, 'on'>, { title: string; help: string; action: string | null }> = {
-  off: { title: '본체를 연결해 주세요', help: '전원을 켜고 휴대폰을 가까이 두세요', action: '연결하기' },
+  off: { title: '기기를 연결해 주세요', help: '전원을 켜고 휴대폰을 가까이 두세요', action: '연결하기' },
   connecting: CONNECTING,
   retrying: { ...CONNECTING, title: '다시 연결하는 중' },
   lost: { title: '연결이 끊겼어요', help: '전원을 확인해 주세요', action: '다시 연결' },
 };
 
-const STAND_STATUS: Record<Link, string> = {
-  on: '본체, 베이스 연결됨',
-  connecting: '본체 연결됨, 베이스 연결하는 중',
-  retrying: '본체 연결됨, 베이스 연결하는 중',
-  off: '본체 연결됨',
-  lost: '본체 연결됨',
-};
+/** 기기 여러 개의 연결을 하나로 나타낸다. 하나라도 연결되어 있으면 조작할 수 있다. */
+function linkOf(gadgets: Gadget[]): Link {
+  const links = gadgets.map(({ link }) => link);
+  return (['on', 'connecting', 'retrying', 'lost'] as const).find((link) => links.includes(link)) ?? 'off';
+}
+
+function statusOf(gadgets: Gadget[]) {
+  const on = gadgets.filter(({ link }) => link === 'on').length;
+  const connecting = gadgets.some(({ link }) => link === 'connecting' || link === 'retrying');
+  return (gadgets.length > 1 ? `기기 ${on}개 연결됨` : '연결됨') + (connecting ? ', 연결하는 중' : '');
+}
 
 export function Home(props: Props) {
-  const { light, on, sweeping, showing, playing, timer, saved, body, stand, standWanted, unapplied, list, onList } = props;
+  const { light, on, sweeping, showing, playing, timer, saved, gadgets, picking, list, onList } = props;
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
-  const unlinked = body === 'on' ? null : UNLINKED[body];
-  const standMissing = !unlinked && standWanted;
+  const link = linkOf(gadgets);
+  // 고르는 창이 떠 있는 동안에도 연결하는 중으로 보인다.
+  const unlinked = link === 'on' ? null : UNLINKED[picking === 'connecting' ? 'connecting' : link];
+  // 직접 끊은 기기는 끊겨 있어도 알리지 않는다.
+  const missing = (wanted: Link) => !unlinked && gadgets.some((gadget) => gadget.link === wanted && !gadget.closed);
   return (
     <main className="screen">
       <div className="top">
-        <p role="status">{unlinked ? '' : STAND_STATUS[stand]}</p>
+        <p role="status">{unlinked ? '' : statusOf(gadgets)}</p>
         {(timer || !unlinked) && (
           <Button className="timer" aria-label={timer ? `타이머 ${timeLeft(timer.left)}` : undefined} onClick={() => openScreen('timer')}>
             {timer ? timeLeft(timer.left) : '타이머'}
@@ -70,13 +73,12 @@ export function Home(props: Props) {
           </svg>
         </Button>
       </div>
-      {standMissing && stand === 'lost' && (
-        <Alert text="베이스 연결이 끊겼어요" action="다시 연결" onAct={() => remote.connect('stand')} />
+      {missing('lost') ? (
+        <Alert text="기기 하나와 연결이 끊겼어요" action="다시 연결" onAct={remote.connectRest} />
+      ) : missing('off') && (
+        <Alert text="다른 기기도 연결해 주세요" action="연결하기" onAct={remote.connectRest} />
       )}
-      {standMissing && stand === 'off' && (
-        <Alert text="베이스를 연결해 주세요" action="연결하기" onAct={() => remote.connect('stand')} />
-      )}
-      {!unlinked && unapplied && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}
+      {!unlinked && gadgets.some(({ unapplied }) => unapplied) && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}
       <div className="now">
         <div className="now-text">
           <h1 data-name={!unlinked && light ? '' : undefined}>{unlinked?.title ?? light?.name ?? '조명을 골라 주세요'}</h1>

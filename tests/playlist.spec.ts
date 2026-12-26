@@ -177,7 +177,7 @@ test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는
   await body.drop();
   await page.clock.runFor(4000);
   expect(await stand.leds()).toEqual(BLUE);
-  await shows(page, '다시 연결하는 중');
+  await expect(page.getByRole('status')).toHaveText('기기 1개 연결됨, 연결하는 중');
 
   await page.clock.runFor(3100);
   await shows(page, '블루 브리딩');
@@ -187,10 +187,10 @@ test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는
   expect(errors).toEqual([]);
 });
 
-const PACE = { speed: 88, direction: 0, bright: 60, target: '함께' };
+const PACE = { speed: 88, direction: 0, bright: 60 };
 const MINE = [
   { ...PACE, id: 'a', name: '자기 전', kind: '한 가지 색', color: '#FFFFFF', effect: '브리딩', speed: 1 },
-  { ...PACE, id: 'b', name: '자기 전', kind: '한 가지 색', color: '#FF2338', effect: '솔리드', target: '본체만' },
+  { ...PACE, id: 'b', name: '자기 전', kind: '한 가지 색', color: '#FF2338', effect: '솔리드' },
   { ...PACE, id: 'c', name: '영화', kind: '한 가지 색', color: '#2B5BFF', effect: '솔리드' },
 ];
 
@@ -200,15 +200,14 @@ async function openMine(page: Page) {
   await openList(page, '내 조명');
 }
 
-test('내 조명도 저장한 밝기와 켤 곳대로 이어서 재생하고, 이름이 같아도 누른 조명부터 시작한다', async ({ page, body, stand }) => {
+test('내 조명도 저장한 밝기로 이어서 재생하고, 이름이 같아도 누른 조명부터 시작한다', async ({ page, body, stand }) => {
   await openMine(page);
   await page.getByRole('button', { name: '영화' }).click();
   await page.clock.runFor(500);
   await page.getByRole('button', { name: '자기 전' }).nth(1).click();
   await press(page, '이어서 재생');
   await page.clock.runFor(500);
-  expect(await body.state()).toMatchObject({ leds: RED, bright: 60 });
-  expect(await stand.leds()).toEqual(Array(17).fill('#2B5BFF'));
+  for (const gadget of [body, stand]) expect(await gadget.state()).toMatchObject({ leds: RED, bright: 60 });
   expect((await nextLight(page)).name).toBe('영화');
 });
 
@@ -219,16 +218,6 @@ test('느리게 만든 조명은 그만큼 오래 켜 둔다', async ({ page, bo
   expect(await body.leds()).toEqual(WHITE);
   await page.clock.runFor(10_000);
   expect(await body.leds()).toEqual(RED);
-});
-
-test('꺼지는 도중에 재생하면 첫 조명이 가지 않는 기기도 섞인 채로 남지 않는다', async ({ page, stand }) => {
-  await openMine(page);
-  await page.getByRole('button', { name: '자기 전' }).nth(1).click();
-  await press(page, '끄기');
-  await page.clock.runFor(1000);
-  await press(page, '이어서 재생');
-  await page.clock.runFor(500);
-  expect(await stand.leds()).toEqual(Array(17).fill('#000000'));
 });
 
 test('재생 중에 빈 내 조명을 보아도 멈출 수 있다', async ({ page }) => {
@@ -272,8 +261,7 @@ test('연출도 이어서 재생하고, 하나가 끝나 마지막 모습이 된
   expect(await body.leds()).toEqual(RED);
   expect((await nextLight(page)).name).toBe('각성');
   await page.clock.runFor(1500);
-  expect(new Set(await body.leds()).size).toBeGreaterThan(1);
-  expect(await stand.leds()).toEqual(Array(17).fill('#2BD964'));
+  for (const gadget of [body, stand]) expect(new Set(await gadget.leds()).size).toBeGreaterThan(1);
   expect((await nextLight(page)).name).toBe('시스템 부트');
   expect((await nextLight(page)).name).toBe('NT-D');
 });

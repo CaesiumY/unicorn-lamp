@@ -1,29 +1,19 @@
 import { Button } from '@base-ui/react/button';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { canRecall, type Link } from '../device/device.ts';
 import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
-import { remote, type Gadget, type Notice } from '../remote.ts';
+import { remote, type Gadget, type Picking } from '../remote.ts';
 
-const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
-const NOTICE_TEXT: Record<Notice, string> = {
-  connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '쓰던 기기예요',
-};
 
-type Props = {
-  links: Record<Gadget, Link>;
-  known: Record<Gadget, boolean>;
-  notices: Record<Gadget, Notice | null>;
-};
+const PICKING_TEXT: Record<Picking, string> = { connecting: '', failed: '연결하지 못했어요', already: '이미 연결한 기기예요' };
 
-export function Settings({ links, known, notices }: Props) {
-  /** 지금 기기들로 맞바꾼 횟수 */
-  const [swaps, setSwaps] = useState(0);
-  const changing = Object.values(notices).includes('replacing');
+export function Settings({ gadgets, picking }: { gadgets: Gadget[]; picking: Picking | null }) {
+  const adding = picking === 'connecting';
   // 여기서 알린 말이 다음에 설정을 열 때까지 남지 않게 한다.
   useEffect(() => remote.clearNotices, []);
   return (
@@ -34,34 +24,29 @@ export function Settings({ links, known, notices }: Props) {
       </div>
       <h2 className="group-name">연결</h2>
       <section className="group" aria-label="연결">
-        {GADGETS.map(([gadget, name]) => {
-          const link = links[gadget];
+        {gadgets.filter(({ isNew }) => !isNew).map(({ key, link, failed }, i) => {
+          const name = `기기 ${i + 1}`;
           // 저절로 다시 연결하는 중에도 그만두게 할 수 있다.
           const closable = link === 'on' || link === 'retrying';
           const action = closable ? '연결 끊기' : '연결';
-          const notice = notices[gadget];
+          const busy = link === 'connecting';
           return (
-            <div key={gadget} className="gadget">
+            <div key={key} className="gadget">
               <span>
                 {name}
-                <span role="status">{notice ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
+                <span role="status">{failed ? '연결하지 못했어요' : STATE_TEXT[link]}</span>
               </span>
               <div>
-                {known[gadget] && (
-                  <Button
-                    aria-label={`${name} 바꾸기`}
-                    disabled={changing || link === 'connecting'}
-                    focusableWhenDisabled
-                    onClick={async () => { if (await remote.replace(gadget)) setSwaps(0); }}
-                  >
-                    바꾸기
+                {!closable && (
+                  <Button aria-label={`${name} 지우기`} disabled={busy} focusableWhenDisabled onClick={() => remote.forget(key)}>
+                    지우기
                   </Button>
                 )}
                 <Button
                   aria-label={`${name} ${action}`}
-                  disabled={link === 'connecting' || (!closable && notice === 'replacing')}
+                  disabled={busy}
                   focusableWhenDisabled
-                  onClick={() => (closable ? remote.disconnect(gadget) : remote.connect(gadget))}
+                  onClick={() => (closable ? remote.disconnect(key) : remote.connect(key))}
                 >
                   {action}
                 </Button>
@@ -69,19 +54,12 @@ export function Settings({ links, known, notices }: Props) {
             </div>
           );
         })}
-        {links.body === 'on' && links.stand === 'on' && (
-          <div className="swap">
-            <p className="note" role="status">{swaps === 0 ? '본체와 베이스가 거꾸로 연결됐나요?' : swaps % 2 ? '맞바꿨어요' : '원래대로 되돌렸어요'}</p>
-            <Button
-              className="fill-button"
-              disabled={changing}
-              focusableWhenDisabled
-              onClick={() => { remote.swap(); setSwaps(swaps + 1); }}
-            >
-              본체와 베이스 맞바꾸기
-            </Button>
-          </div>
-        )}
+        <div className="add-gadget">
+          <Button className="fill-button" disabled={adding} focusableWhenDisabled onClick={remote.pick}>
+            {adding ? '연결하는 중' : '기기 추가'}
+          </Button>
+          <p className="note" role="status">{picking && PICKING_TEXT[picking]}</p>
+        </div>
       </section>
       {!canRecall() && <AutoConnect />}
       <Backup />
