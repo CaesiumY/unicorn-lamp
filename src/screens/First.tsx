@@ -9,7 +9,7 @@ const COPY = {
 
 export function First({ gadget, link, failed }: { gadget: Gadget; link: Link; failed: boolean }) {
   const { title, help } = COPY[gadget];
-  const connecting = link === 'connecting';
+  const connecting = link === 'connecting' || link === 'retrying';
   return (
     <main className="screen">
       <div className="intro">

@@ -1,53 +1,115 @@
 import { CommandQueue, type Command } from './queue.ts';
+import { Replies, REPLY_MS } from './replies.ts';
+import { within } from './within.ts';
 
 const SERVICE = 0xa950;
 const WRITE = 0xa951;
 const NOTIFY = 0xa953;
 const HELLO: Command = [0x55, 0xaa, 0x01, 0x01, 0, 0, 0];
 
+// 꺼진 기기에 연결하면 30초 넘게 끝나지 않기도 한다.
+const CONNECT_MS = 10_000;
+const SIGNAL_MS = 10_000;
+const RETRY_GAPS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
+
 export const BODY_NAME = '632-221bedd30f4f8';
 export const STAND_NAME = '632-2214e0e594727';
 
 export const canUseBluetooth = () => Boolean(navigator.bluetooth);
 
-export type Link = 'off' | 'connecting' | 'on';
+/**
+ * connecting은 고른 기기에 연결하는 중, retrying은 기억한 기기에 다시 연결하는 중(다음 시도를 기다리는 동안 포함),
+ * lost는 연결하지 못했거나 끊긴 뒤 다시 시도하기를 그만둔 것.
+ */
+export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 
-/** 본체나 베이스 한 대의 연결과 명령 줄. */
+/** 본체나 베이스 한 대의 연결, 다시 연결, 명령 줄. */
 export class Device {
   link: Link = 'off';
-  /** 설정에서 직접 끊었으면 true. 저절로 다시 연결하지 않는다. */
-  closedByUser = false;
   #name: string;
   #onChange: () => void;
-  #queue: CommandQueue | null = null;
+  /** 고르는 창 없이 연결할 수 있는 기기 */
+  #device: BluetoothDevice | null = null;
+  /** 지금 시도하거나 연결한 자리. 포기하거나 끊으면 null */
   #gatt: BluetoothRemoteGATTServer | null = null;
+  #queue: CommandQueue | null = null;
+  #replies: Replies | null = null;
+
+  #stop = new AbortController();
+  #trying: Promise<boolean> | null = null;
+  #waitsForSignal = false;
+  #gaps: number[] = [];
+  #timer = 0;
 
   constructor(name: string, onChange: () => void) {
     this.#name = name;
     this.#onChange = onChange;
   }
 
+  /** 고르는 창 없이 reconnect할 수 있으면 true */
+  get remembered() {
+    return this.#device !== null;
+  }
+
+  /** 보낸 명령을 기기가 받지 못했으면 true */
+  get failing() {
+    return this.#replies?.failing ?? false;
+  }
+
+  /** 휴대폰이 허락해 둔 기기를 찾는다. expected면 찾는 동안에도 다시 연결하는 중으로 보인다. */
+  async recall(expected: boolean) {
+    if (!navigator.bluetooth?.getDevices) return false;
+    if (expected) this.#setLink('retrying');
+    const devices = await navigator.bluetooth.getDevices().catch(() => []);
+    // 찾는 사이에 사용자가 직접 고르기 시작했으면 그쪽에 맡긴다.
+    if (this.#device || this.link === 'connecting') return false;
+    this.#device = devices.find(({ name }) => name === this.#name) ?? null;
+    if (!this.#device && expected) this.#setLink('off');
+    return this.remembered;
+  }
+
   /** 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다. */
   async choose() {
     this.#setLink('connecting');
+    let device: BluetoothDevice;
     try {
-      const device = await navigator.bluetooth.requestDevice({
+      device = await navigator.bluetooth.requestDevice({
         filters: [{ name: this.#name }],
         optionalServices: [SERVICE],
       });
-      await this.#open(device);
-      return true;
     } catch (error) {
       this.#setLink('off');
       if (error instanceof DOMException && error.name === 'NotFoundError') return false;
       throw error;
     }
+    this.#stop = new AbortController();
+    try {
+      await this.#open(device, this.#stop.signal);
+      return true;
+    } catch (error) {
+      this.#setLink('lost');
+      throw error;
+    }
   }
 
-  /** 사용자가 직접 끊는다. */
+  /**
+   * 기억한 기기에 지금 연결해 보고, 됐는지 알려 준다. 바로 안 붙으면 신호를 기다렸다가 한 번 더 시도한다.
+   * 이미 시도하는 중이면 그 시도를 함께 기다린다.
+   */
+  async reconnect() {
+    if (this.link === 'on') return true;
+    if (!this.#device || this.link === 'connecting') return false;
+    this.#waitsForSignal = true;
+    return this.#try(this.#device);
+  }
+
+  /** 끊고, 하던 시도와 남은 시도도 그만둔다. */
   disconnect() {
-    this.closedByUser = true;
-    this.#gatt?.disconnect();
+    clearTimeout(this.#timer);
+    this.#gaps = [];
+    this.#stop.abort();
+    this.#release();
+    this.#setLink('off');
   }
 
   /** 연결되어 있지 않으면 버린다. */
@@ -55,34 +117,118 @@ export class Device {
     this.#queue?.push(command);
   }
 
-  async #open(device: BluetoothDevice) {
-    const gatt = device.gatt!;
-    device.addEventListener('gattserverdisconnected', this.#lose);
+  #try(device: BluetoothDevice) {
+    clearTimeout(this.#timer);
+    this.#trying ??= this.#attempt(device).finally(() => {
+      this.#trying = null;
+      this.#waitsForSignal = false;
+    });
+    return this.#trying;
+  }
+
+  async #attempt(device: BluetoothDevice) {
+    const { signal: stop } = this.#stop = new AbortController();
+    this.#setLink('retrying');
     try {
-      const server = await gatt.connect();
-      const service = await server.getPrimaryService(SERVICE);
-      await (await service.getCharacteristic(NOTIFY)).startNotifications();
-      const writer = await service.getCharacteristic(WRITE);
-      this.#queue = new CommandQueue((command) => writer.writeValueWithoutResponse(new Uint8Array(command)));
-      this.#queue.push(HELLO);
-      this.#gatt = gatt;
-      this.closedByUser = false;
-      this.#setLink('on');
+      try {
+        await this.#open(device, stop);
+      } catch (error) {
+        if (stop.aborted || !this.#waitsForSignal) throw error;
+        await waitForSignal(device, stop);
+        await this.#open(device, stop);
+      }
+      return true;
     } catch (error) {
-      gatt.disconnect();
-      // 서비스를 못 찾은 것도 NotFoundError라서, 고르는 창을 닫은 것과 구별되게 감싼다.
-      throw new Error('연결하지 못함', { cause: error });
+      console.warn(error);
+      if (!stop.aborted) this.#retryLater(device);
+      return false;
     }
   }
 
-  #lose = () => {
+  /** 남은 간격만큼 기다렸다가 다시 시도한다. 다 썼으면 그만둔다. */
+  #retryLater(device: BluetoothDevice) {
+    const gap = this.#gaps.shift();
+    this.#setLink(gap ? 'retrying' : 'lost');
+    if (gap) this.#timer = window.setTimeout(() => void this.#try(device), gap);
+  }
+
+  async #open(device: BluetoothDevice, stop: AbortSignal) {
+    const gatt = device.gatt!;
+    this.#gatt = gatt;
+    device.addEventListener('gattserverdisconnected', this.#lose);
+    try {
+      const { writer, notifier } = await within(CONNECT_MS, this.#prepare(gatt), stop);
+      const replies = new Replies(this.#onChange);
+      notifier.addEventListener('characteristicvaluechanged', () => {
+        if (this.#replies === replies && notifier.value) replies.read(notifier.value);
+      });
+      this.#replies = replies;
+      this.#queue = new CommandQueue(async (command) => {
+        replies.expect(command);
+        try {
+          // 끝나지 않는 보내기 하나가 뒤의 명령을 모두 막지 않게 한다.
+          await within(REPLY_MS, writer.writeValueWithoutResponse(new Uint8Array(command)));
+        } catch (error) {
+          if (this.#replies === replies) replies.fail(command[2]);
+          throw error;
+        }
+      });
+      this.#queue.push(HELLO);
+      this.#device = device;
+      this.#gaps = [];
+      this.#setLink('on');
+    } catch (error) {
+      this.#release();
+      throw error;
+    }
+  }
+
+  async #prepare(gatt: BluetoothRemoteGATTServer) {
+    const server = await gatt.connect();
+    if (this.#gatt !== gatt) {
+      // 포기한 뒤에 늦게 붙었다. 두면 앱도 다른 앱도 못 쓰는 연결로 남는다.
+      gatt.disconnect();
+      throw new Error('포기한 연결');
+    }
+    const service = await server.getPrimaryService(SERVICE);
+    const notifier = await (await service.getCharacteristic(NOTIFY)).startNotifications();
+    return { notifier, writer: await service.getCharacteristic(WRITE) };
+  }
+
+  #lose = ({ target }: Event) => {
+    // 시도하는 도중에 끊긴 것은 그 시도가 실패로 다룬다.
+    if (!this.#queue) return;
+    this.#release();
+    this.#gaps = [...RETRY_GAPS_MS];
+    this.#retryLater(target as BluetoothDevice);
+  };
+
+  #release() {
     this.#queue?.clear();
     this.#queue = null;
-    this.#setLink('off');
-  };
+    this.#replies?.clear();
+    this.#replies = null;
+    const gatt = this.#gatt;
+    this.#gatt = null;
+    gatt?.disconnect();
+  }
 
   #setLink(link: Link) {
     this.link = link;
     this.#onChange();
+  }
+}
+
+async function waitForSignal(device: BluetoothDevice, stop: AbortSignal) {
+  if (!device.watchAdvertisements) throw new Error('기기 신호를 볼 수 없는 휴대폰');
+  const watch = new AbortController();
+  const { signal } = watch;
+  const seen = new Promise((resolve) => {
+    device.addEventListener('advertisementreceived', resolve, { once: true, signal });
+  });
+  try {
+    await within(SIGNAL_MS, Promise.all([device.watchAdvertisements({ signal }), seen]), stop);
+  } finally {
+    watch.abort();
   }
 }

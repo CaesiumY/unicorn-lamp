@@ -85,6 +85,29 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 600;
 }
 
+.alert {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 8px 0 18px;
+  border-radius: 28px;
+  background: #2C2C35;
+  font-weight: 500;
+}
+.alert button {
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: #FFFFFF;
+  color: #17171C;
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .now {
   flex-shrink: 0;
   display: flex;

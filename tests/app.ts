@@ -29,6 +29,11 @@ class GadgetHandle {
     return this.page.evaluate((name) => { window.fakeBluetooth.gadgets[name].received.length = 0; }, this.name);
   }
 
+  /** 연결을 시도받은 시각(ms). */
+  attempts() {
+    return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].attempts, this.name);
+  }
+
   state() {
     return this.page.evaluate((name) => window.fakeBluetooth.gadgets[name].state, this.name);
   }
@@ -84,4 +89,11 @@ export async function openBothConnected(page: Page) {
   await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
   await page.getByRole('button', { name: '연결하기' }).click();
   await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+}
+
+/** 한 번 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 본체를 연결한다. */
+export async function reopenConnected(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
 }

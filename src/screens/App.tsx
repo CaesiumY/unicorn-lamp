@@ -8,13 +8,21 @@ import { Notice } from './Notice.tsx';
 import { Settings } from './Settings.tsx';
 
 export function App() {
-  const { body, stand, failed, standAnswered, light } = useSyncExternalStore(remote.subscribe, remote.getState);
+  const { body, stand, failed, unapplied, gadgets, light } = useSyncExternalStore(remote.subscribe, remote.getState);
   const screen = useScreen();
   if (!canUseBluetooth()) {
     return <Notice title="이 브라우저에서는 쓸 수 없어요" help="안드로이드 휴대폰의 Chrome에서 열어 주세요" />;
   }
   if (screen === 'settings') return <Settings links={{ body, stand }} failed={failed} />;
-  if (body !== 'on') return <First gadget="body" link={body} failed={failed === 'body'} />;
-  if (stand !== 'on' && !standAnswered) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
-  return <Home light={light} standOn={stand === 'on'} />;
+  if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} />;
+  if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
+  return (
+    <Home
+      light={light}
+      body={body}
+      stand={stand}
+      standWanted={gadgets.stand.known && !gadgets.stand.closed}
+      unapplied={unapplied.body || unapplied.stand}
+    />
+  );
 }
