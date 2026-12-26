@@ -126,6 +126,8 @@ test('쓰던 기기를 또 고르면 알리고, 끊거나 두 번 연결하지 �
   expect(await body.attempts()).toHaveLength(1);
 
   await press(page, '뒤로');
+  await expect(status(page)).toHaveText('연결됨');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await press(page, '설정');
   await expect(page.getByText('이미 연결한 기기예요')).toHaveCount(0);
 });
