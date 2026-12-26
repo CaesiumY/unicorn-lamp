@@ -1,2 +1,2 @@
-# 셸은 CRLF로 끝나는 스크립트를 실행하지 못한다.
-.githooks/* text eol=lf
+# 윈도우에서도 LF로 둔다. 셸은 CRLF로 끝나는 스크립트를 실행하지 못한다.
+* text=auto eol=lf
