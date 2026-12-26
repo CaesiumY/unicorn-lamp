@@ -94,6 +94,7 @@ test.describe('답하기 전에 고른 기기가 꺼지면', () => {
     await body.setPower(false);
     await expect(page.getByRole('button', { name: '연결하는 중' })).toBeVisible();
     await page.clock.runFor(70_000);
+    await expect(page.getByText('고른 기기와 연결이 끊겼어요')).toBeVisible();
     await press(page, '연결하기');
     await expect(title(page)).toHaveText('본체가 빨갛게 켜졌나요?');
     expect((await stand.state()).connected).toBe(true);
@@ -184,7 +185,7 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
   });
 });
 
-test('불이 켜졌다는 답을 받기 전에는 본체인지 묻지 않는다', async ({ page }) => {
+test('불이 켜졌다는 답을 받기 전에는 본체인지 묻지 않는다', async ({ page, body }) => {
   await page.clock.install();
   await page.addInitScript(() => { Object.assign(window.fakeBluetooth.gadgets.본체.switches, { rejects: true }); });
   await page.goto('/');
@@ -194,7 +195,7 @@ test('불이 켜졌다는 답을 받기 전에는 본체인지 묻지 않는다'
   await page.clock.runFor(1000);
   await expect(title(page)).toHaveText('불을 켜지 못했어요');
 
-  await page.evaluate(() => { Object.assign(window.fakeBluetooth.gadgets.본체.switches, { rejects: false, replies: false }); });
+  await body.set({ rejects: false, replies: false });
   await press(page, '다시 켜기');
   await page.clock.runFor(1000);
   await expect(page.getByRole('button', { name: '불을 켜는 중' })).toBeVisible();

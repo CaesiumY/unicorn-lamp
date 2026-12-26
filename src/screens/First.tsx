@@ -19,10 +19,13 @@ type Props = {
 export function First({ gadget, link, failed, stand = null }: Props) {
   // 어느 쪽인지 답하기 전에 끊기면, 고른 기기에 저절로 다시 연결하는 중이다.
   const retrying = gadget === 'body' && link === 'retrying';
+  // 다시 연결하지 못하고 그만뒀다. 방금 고른 기기에 연결하지 못한 것은 failed로 알린다.
+  const dropped = gadget === 'body' && link === 'lost' && !failed;
   const connecting = link === 'connecting' || link === 'retrying';
   const title = retrying ? '다시 연결하는 중' : COPY[gadget].title;
   let { help } = COPY[gadget];
   if (stand) help = [stand === 'on' ? '베이스는 연결됐어요' : '이제 본체만 고르면 돼요', '본체의 전원을 켜고 연결하세요'];
+  if (dropped) help = ['고른 기기와 연결이 끊겼어요', '전원을 확인하고 다시 고르세요'];
   if (retrying) help = ['연결이 끊겼어요', '전원을 켠 채로 잠시만 기다려 주세요'];
   return (
     <main className="screen">

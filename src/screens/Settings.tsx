@@ -20,6 +20,7 @@ type Props = {
 };
 
 export function Settings({ links, known, failed, replacing }: Props) {
+  /** 지금 기기들로 맞바꾼 횟수 */
   const [swaps, setSwaps] = useState(0);
   const changing = replacing?.phase === 'connecting';
   // 바꾸지 못했다는 말이 다음에 설정을 열 때까지 남지 않게 한다.
@@ -50,7 +51,7 @@ export function Settings({ links, known, failed, replacing }: Props) {
                   aria-label={`${name} 바꾸기`}
                   disabled={changing || link === 'connecting'}
                   focusableWhenDisabled
-                  onClick={() => remote.replace(gadget)}
+                  onClick={() => { setSwaps(0); void remote.replace(gadget); }}
                 >
                   바꾸기
                 </Button>

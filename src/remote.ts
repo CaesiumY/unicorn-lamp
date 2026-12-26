@@ -97,6 +97,8 @@ function remember(change: Partial<SavedGadgets>) {
 function follow(gadget: Gadget) {
   const { link, failing } = devices[gadget];
   const connected = link === 'on' && state[gadget] !== 'on';
+  // 바꾸지 못했다는 말이 그 뒤에 달라진 연결을 가리지 않게 한다.
+  if (link !== state[gadget] && state.replacing?.gadget === gadget) remote.clearReplacing();
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
   if (state.failed === gadget) update({ failed: null });
@@ -119,15 +121,17 @@ async function lightToCheck(phase: 'lighting' | 'relighting') {
   if (devices.body === device && device.link === 'on') update({ checkLight: lit ? 'lit' : 'unlit' });
 }
 
-/** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. */
-function settleIn(gadget: Gadget) {
+/** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. 쓰던 기기를 바꾼 것이면 replaced가 true */
+function settleIn(gadget: Gadget, replaced = false) {
   connectedThisSession.add(gadget);
   const { name, id } = devices[gadget];
   remember({ [gadget]: { known: true, name, id, closed: false } });
   // 본체를 기다리던 연출이 있으면 마지막 모습으로 맞추는 대신 처음부터 보여 준다.
   if (gadget === 'stand' || !motion.release()) sync(gadget);
   // 다 끄지 못했다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
-  if (state.timer && ['failed', 'bodyOnly', 'standOnly'].includes(state.timer.phase)) void timer.turnOff();
+  // 바꾼 기기는 타이머가 껐거나 끄던 기기가 아니라서, 껐다고 했어도 다시 확인한다.
+  const unsure = replaced ? ['failed', 'bodyOnly', 'standOnly', 'ending', 'done'] : ['failed', 'bodyOnly', 'standOnly'];
+  if (state.timer && unsure.includes(state.timer.phase)) void timer.turnOff();
 }
 
 /** 앱을 연 뒤에 연결된 적이 있는 기기 */
@@ -348,9 +352,7 @@ async function recall(gadget: Gadget) {
 /** 바꿀 기기를 고를 때 뺄 이름. 다른 쪽을 아직 정하지 않았으면, 다른 쪽으로 아는 이름을 뺀다. */
 function namedAsOther(gadget: Gadget) {
   const other = otherOf(gadget);
-  const name = state.gadgets[other].name ?? KNOWN_NAMES[other];
-  // 맞바꿔 쓰고 있으면 그 이름이 이 자리의 것이다.
-  return name === state.gadgets[gadget].name ? null : name;
+  return state.gadgets[other].name ?? KNOWN_NAMES[other];
 }
 
 /** 화면이 하는 요청은 모두 여기로 온다. 화면은 명령의 바이트를 모른다. */
@@ -373,7 +375,6 @@ export const remote = {
   async connect(gadget: Gadget) {
     const device = devices[gadget];
     if (device.link === 'connecting') return;
-    remote.clearReplacing();
     update({ failed: null });
     try {
       const { known, name } = state.gadgets[gadget];
@@ -394,7 +395,6 @@ export const remote = {
   },
 
   disconnect(gadget: Gadget) {
-    remote.clearReplacing();
     remember({ [gadget]: { ...state.gadgets[gadget], closed: true } });
     // LED가 섞인 채로 남지 않게 한다. 섞이지 않았으면 다시 보내지 않아야 조명이 처음부터 다시 움직이지 않는다.
     if (state.sweeping || state.showing) settle([gadget]);
@@ -440,10 +440,8 @@ export const remote = {
     leaving = old.disconnect();
     devices = { ...devices, [gadget]: next };
     update({ [gadget]: next.link, unapplied: { ...state.unapplied, [gadget]: false } });
-    settleIn(gadget);
     if (moved) sync(otherOf(gadget));
-    // 타이머가 껐다고 한 것은 쓰던 기기다. 끄던 중이면 위에서 멈췄으니, 새 기기까지 꺼졌는지 다시 확인한다.
-    if (state.timer && ['ending', 'done'].includes(state.timer.phase)) void timer.turnOff();
+    settleIn(gadget, true);
   },
 
   /** 거꾸로 정한 본체와 베이스를 맞바꾸고, 각자 켜야 할 조명으로 맞춘다. */

@@ -143,6 +143,29 @@ test('바꾸지 못한 뒤 연결을 끊거나 다시 연결하면 지금 상태
   await expect(row(page, '본체')).toHaveText('연결됨');
 });
 
+test('바꾸지 못한 뒤 쓰던 기기가 저절로 끊기면 끊긴 상태가 보인다', async ({ page, body, newBody }) => {
+  await openSettings(page);
+  await newBody.setPower(true);
+  await newBody.set({ refusals: 1 });
+  await willPick(page, '새 본체');
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+  await body.set({ refusals: 9 });
+  await body.drop();
+  await expect(row(page, '본체')).toHaveText('다시 연결하는 중');
+});
+
+test('맞바꾼 뒤 기기를 바꾸면, 다시 맞바꿔도 되돌렸다고 하지 않는다', async ({ page, newBody }) => {
+  await openSettings(page);
+  await press(page, '본체와 베이스 맞바꾸기');
+  await newBody.setPower(true);
+  await willPick(page, '새 본체');
+  await press(page, '베이스 바꾸기');
+  await expect.poll(async () => (await newBody.state()).connected).toBe(true);
+  await press(page, '본체와 베이스 맞바꾸기');
+  await expect(page.getByText('맞바꿨어요')).toBeVisible();
+});
+
 test('베이스를 미뤘어도 본체를 바꿀 때 아는 이름의 베이스는 고를 수 없다', async ({ page, body, stand }) => {
   await openConnected(page);
   await press(page, '설정');

@@ -3,7 +3,7 @@
 MGEX 유니콘 건담 모형에 넣은 블루투스 LED 킷을 안드로이드 휴대폰에서 조작하는 한국어 웹앱입니다. 위챗 미니 앱을 거치지 않고, 열자마자 한 번 눌러 조명을 바꾸려고 만들었습니다.
 
 <p>
-  <img src="docs/images/home.png" width="240" alt="첫 화면. 블루 브리딩이 밝기 80%로 켜져 있고 아래에 조명 목록이 있다">
+  <img src="docs/images/home.png" width="240" alt="첫 화면. 레드 브리딩이 밝기 80%로 켜져 있고 아래에 조명 목록이 있다">
   <img src="docs/images/make.png" width="240" alt="조명 만들기 화면. 색과 효과, 속도를 고른다">
   <img src="docs/images/timer.png" width="240" alt="타이머 화면. 30분을 골랐고 불이 꺼질 시각이 보인다">
 </p>
