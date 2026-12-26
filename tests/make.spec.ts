@@ -25,13 +25,13 @@ test('만든 조명을 저장하면 내 조명에 생기고 다시 열어도 남
 
   const mine = page.getByRole('tabpanel', { name: '내 조명' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 스택');
-  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '조명 만들기']);
+  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '고치기', '조명 만들기']);
   await expect(mine.getByText('1개')).toBeVisible();
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['레드 스택']);
 
   await openConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 스택');
-  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '조명 만들기']);
+  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '고치기', '조명 만들기']);
 });
 
 const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
@@ -194,7 +194,7 @@ for (const [target, picked, other] of [['본체만', '본체', '베이스'], ['�
     await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
     await expect.poll(async () => (await mine.commands()).at(-1)).toBe('55 AA 03 01 4F 00 00');
 
-    await page.getByRole('tabpanel').getByRole('button', { name: '그린 브리딩' }).click();
+    await page.getByRole('tabpanel').getByRole('button', { name: '그린 브리딩', exact: true }).click();
     await expect(page.getByText('밝기 80%')).toBeVisible();
     await expect.poll(async () => (await mine.commands()).at(-1)).toBe('55 AA 02 0B 01 02 D9 2B 64 00 00 00 50 58 00 00 00');
     expect(await theirs.commands()).toEqual([]);
@@ -216,7 +216,7 @@ test('이름이 같은 조명도 따로 저장되고, 누른 것만 켜진 것�
     await openMake(page);
     await press(page, '저장');
   }
-  const rows = page.getByRole('tabpanel').getByRole('button', { name: '블루 브리딩' });
+  const rows = page.getByRole('tabpanel').getByRole('button', { name: '블루 브리딩', exact: true });
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'true');
   await rows.nth(0).click();

@@ -6,7 +6,7 @@ import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { openScreen } from './navigation.ts';
 
-const MINE = '내 조명';
+export const MINE = '내 조명';
 
 type Props = {
   light: Light | null;
@@ -77,9 +77,12 @@ const idOf = (light: BasicLight | Light) => ('id' in light && light.id) || light
 
 function LightRow({ light, on }: { light: BasicLight; on: boolean }) {
   return (
-    <Button className="light" aria-pressed={on} onClick={() => remote.turnOn(light)}>
-      <span className="dot" style={{ background: lookOf(light).dot }} />
-      <span className="name">{light.name}</span>
-    </Button>
+    <div className="row" data-on={on ? '' : undefined}>
+      <Button className="light" aria-pressed={on} onClick={() => remote.turnOn(light)}>
+        <span className="dot" style={{ background: lookOf(light).dot }} />
+        <span className="name">{light.name}</span>
+      </Button>
+      {on && <Button className="edit" aria-label={`${light.name} 고치기`} onClick={() => openScreen('edit')}>고치기</Button>}
+    </div>
   );
 }

@@ -201,13 +201,20 @@ export const remote = {
     if (state.draft) change({ draft: null });
   },
 
-  /** 만든 조명을 내 조명 맨 뒤에 넣고 켜 둔다. */
-  saveNew(light: Light) {
-    const added = { ...light, id: crypto.randomUUID() };
-    const saved = [...state.saved, added];
-    change({ ...lightsWith(added), draft: null, saved, on: true });
+  /** 만들거나 고친 조명을 내 조명의 place번째(0부터)에 넣고 켜 둔다. id가 같은 조명이 있으면 그것을 대신한다. */
+  save(light: Light, place: number) {
+    const kept = { ...light, id: light.id ?? crypto.randomUUID() };
+    const saved = state.saved.filter(({ id }) => id !== kept.id).toSpliced(place, 0, kept);
+    change({ ...lightsWith(kept), draft: null, saved, on: true });
     saveLastLight(state);
     savePower(true);
+    storeSavedLights(saved);
+  },
+
+  /** 내 조명에서 지운다. 고치기 전 모습으로 켜 둔 채 목록에서만 빠진다. */
+  deleteSaved(id: string) {
+    const saved = state.saved.filter((light) => light.id !== id);
+    change({ draft: null, saved });
     storeSavedLights(saved);
   },
 };

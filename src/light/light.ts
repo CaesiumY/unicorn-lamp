@@ -18,6 +18,9 @@ const RISES: Record<string, number> = {
   [COLORS.레드]: 201, [COLORS.그린]: 202, [COLORS.블루]: 204, [COLORS.옐로]: 205,
 };
 
+/** 점점 켜지는 조명으로 켤 수 있는 색인지. */
+export const canRise = (color: string) => color in RISES;
+
 const ALL = ['#FF2338', '#FFB300', '#2BD964', '#19C8F0', '#2B5BFF', '#B13BFF'];
 const RGB = ['#FF2338', '#2BD964', '#2B5BFF'];
 const VIOLET = ['#A44BFF', '#2B5BFF', '#FF6FA8'];
@@ -69,8 +72,11 @@ export type SavedLight = Light & { id: string };
 // 실물에서 확인한 속도와 방향.
 const PACE = { speed: 88, direction: 0 } as const;
 
+/** 한 가지 색 조명에 저절로 붙는 이름. 점점 켜지는 조명은 색 이름만 쓴다. */
+export const oneColorName = (color: string, effect: Effect) => (effect === '라이즈' ? color : `${color} ${effect}`);
+
 const one = (color: keyof typeof COLORS, effect: Effect): BasicLight => ({
-  name: effect === '라이즈' ? color : `${color} ${effect}`,
+  name: oneColorName(color, effect),
   kind: '한 가지 색', color: COLORS[color], effect, ...PACE,
 });
 
