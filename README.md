@@ -54,6 +54,8 @@ pnpm dev
 `http://localhost:5173`을 Chrome에서 엽니다. 블루투스는 https나 localhost 주소에서만 됩니다.
 설치와 오프라인은 빌드한 앱에서만 되므로 `pnpm build` 뒤에 `pnpm preview`로 엽니다.
 
+`pnpm install`은 git 훅도 켭니다. 다른 작업 폴더(git worktree)에 열려 있는 브랜치로 올리려 하면 막습니다.
+
 ### 시험
 
 ```
