@@ -358,3 +358,20 @@ test('끄지 못했으면 알리고, 다시 적용을 누르면 꺼진다', asyn
   expect(await body.leds()).toEqual(Array(17).fill('#000000'));
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('베이스만 끊긴 채 베이스에만 켜는 조명을 누르면 베이스를 연결한 뒤 켠다', async ({ page, body, stand }) => {
+  await stopClock(page);
+  await openBothConnected(page);
+  await page.getByRole('tab', { name: '내 조명' }).click();
+  await button(page, '조명 만들기').click();
+  await button(page, '베이스만').click();
+  await button(page, '저장').click();
+  await page.clock.runFor(100);
+  await stand.drop();
+  for (const gadget of [body, stand]) await gadget.forget();
+  await button(page, '블루 브리딩').click();
+  await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  await page.clock.runFor(100);
+  expect(await stand.commands()).toEqual([HELLO, BLUE_BREATHING]);
+  expect(await body.commands()).toEqual([]);
+});

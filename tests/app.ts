@@ -97,3 +97,10 @@ export async function reopenConnected(page: Page) {
   await page.getByRole('button', { name: '연결하기' }).click();
   await expect(page.getByRole('status')).toHaveText(/^본체 연결됨/);
 }
+
+/** 본체와 베이스를 모두 연결했던 앱을 자동 연결이 막힌 휴대폰에서 다시 연 뒤, 둘 다 연결한다. */
+export async function reopenBothConnected(page: Page) {
+  await reopenConnected(page);
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+}

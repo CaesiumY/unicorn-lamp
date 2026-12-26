@@ -1,4 +1,4 @@
-import { expect, openBothConnected, openConnected, reopenConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, reopenBothConnected, test } from './app.ts';
 
 const HELLO = '55 AA 01 01 00 00 00';
 const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
@@ -46,9 +46,7 @@ test('다시 열어 연결하면 본체와 베이스에 마지막 조명과 밝�
   await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
   await expect(page.getByText('밝기 79%')).toBeVisible();
 
-  await reopenConnected(page);
-  await page.getByRole('button', { name: '연결하기' }).click();
-  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  await reopenBothConnected(page);
   for (const gadget of [body, stand]) {
     await expect.poll(() => gadget.commands()).toEqual([HELLO, RED_FLOW.replace(' 50 58 ', ' 4F 58 ')]);
   }

@@ -5,7 +5,10 @@ const EFFECTS = { 솔리드: 1, 브리딩: 2, 스트로브: 3, 코멧: 4, 플로
 /** 라이즈는 본체에 들어 있는 "점점 켜지는" 조명이고, 아래 네 색에만 있다. */
 export type Effect = keyof typeof EFFECTS | '라이즈';
 
-const COLORS = {
+/** 조명을 만들 때 고를 수 있는 효과. */
+export const EFFECT_NAMES = Object.keys(EFFECTS) as (keyof typeof EFFECTS)[];
+
+export const COLORS = {
   화이트: '#FFFFFF', '웜 화이트': '#FFD9A8', 레드: '#FF2338', 오렌지: '#FF7A1A', 옐로: '#FFD02B',
   라임: '#9BEB34', 그린: '#2BD964', 민트: '#2EE6A6', 시안: '#25C4F5', 블루: '#2B5BFF',
   바이올렛: '#A44BFF', 마젠타: '#F03BE0', 핑크: '#FF6FA8',
@@ -53,7 +56,15 @@ type ManyColors = Common & { kind: '여러 색'; mix: Mix };
 
 /** 자기 밝기가 없어서, 켜면 지금 밝기를 이어받는다. */
 export type BasicLight = OneColor | ManyColors;
-export type Light = BasicLight & { bright: number };
+export const TARGETS = ['함께', '본체만', '베이스만'] as const;
+export type Light = BasicLight & {
+  bright: number;
+  /** 켤 곳 */
+  target: (typeof TARGETS)[number];
+  /** 내 조명에만 있다. 이름은 겹칠 수 있어서 이것으로 구별한다. */
+  id?: string;
+};
+export type SavedLight = Light & { id: string };
 
 // 실물에서 확인한 속도와 방향.
 const PACE = { speed: 88, direction: 0 } as const;
@@ -98,4 +109,29 @@ export function lightCommand(light: Light): Command {
   return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
 }
 
-export const brightCommand = (bright: number): Command => [0x55, 0xaa, 0x03, 0x01, bright, 0, 0];
+/** 앞 조명에서 다음 조명으로 바꾸는 명령. 밝기, 속도, 방향만 다르면 그것만 보내 움직임이 처음으로 돌아가지 않게 한다. */
+export function changeCommands(from: Light | null, to: Light): Command[] {
+  if (!from || String(lookBytes(from)) !== String(lookBytes(to))) return [lightCommand(to)];
+  return ([[0x03, 'bright'], [0x04, 'speed'], [0x05, 'direction']] as const)
+    .filter(([, key]) => from[key] !== to[key])
+    .map(([kind, key]) => [0x55, 0xaa, kind, 0x01, to[key], 0, 0]);
+}
+
+const within = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
+
+/** 휴대폰에 저장된 값처럼 믿을 수 없는 값을 조명으로 읽는다. 조명이 아니면 null */
+export function readLight(value: unknown): Light | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { name, kind, color, effect, mix, speed, direction, bright, target = '함께', id } = value as Record<string, unknown>;
+  const where = TARGETS.find((known) => known === target);
+  if (typeof name !== 'string' || !where || !within(speed, 1, 100) || !within(bright, 1, 100)) return null;
+  if (direction !== 0 && direction !== 1) return null;
+  const common = { name, speed, direction, bright, target: where, ...(typeof id === 'string' && { id }) } as const;
+  if (kind === '한 가지 색' && typeof color === 'string' && /^#[0-9A-F]{6}$/i.test(color)) {
+    const known = [...EFFECT_NAMES, '라이즈' as const].find((each) => each === effect);
+    return known ? { ...common, kind, color, effect: known } : null;
+  }
+  if (kind === '여러 색' && typeof mix === 'number' && Object.hasOwn(MIXES, mix)) return { ...common, kind, mix: mix as Mix };
+  return null;
+}

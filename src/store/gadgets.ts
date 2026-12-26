@@ -1,3 +1,5 @@
+import { readStored } from './stored.ts';
+
 const KEY = 'gadgets';
 
 type SavedGadget = {
@@ -15,12 +17,7 @@ export type SavedGadgets = {
 };
 
 export function loadGadgets(): SavedGadgets {
-  let saved: any = null;
-  try {
-    saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-  } catch {
-    // 못 읽으면 처음 쓰는 것으로 친다.
-  }
+  const saved = readStored(KEY) as any;
   const gadget = (value: any): SavedGadget => ({ known: value?.known === true, closed: value?.closed === true });
   return { body: gadget(saved?.body), stand: gadget(saved?.stand), standPostponed: saved?.standPostponed === true };
 }
