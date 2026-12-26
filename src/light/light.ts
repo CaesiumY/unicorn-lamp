@@ -78,7 +78,7 @@ export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
 /** 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 정도는 실물을 보며 고친다. */
 const YELLOW_GREEN = 0.75;
 
-function grb(color: string) {
+export function grb(color: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
   const yellowish = r >= g && g > b;
   return [yellowish ? Math.round(b + (g - b) * YELLOW_GREEN) : g, r, b];

@@ -8,7 +8,9 @@ import { openScreen } from './navigation.ts';
 
 const LISTS = Object.entries(BASIC_LIGHTS);
 
-export function Home({ light, standOn }: { light: Light | null; standOn: boolean }) {
+type Props = { light: Light | null; on: boolean; sweeping: boolean; standOn: boolean };
+
+export function Home({ light, on, sweeping, standOn }: Props) {
   return (
     <main className="screen">
       <div className="top">
@@ -24,10 +26,15 @@ export function Home({ light, standOn }: { light: Light | null; standOn: boolean
       <div className="now">
         <div className="now-text">
           <h1>{light ? light.name : '조명을 골라 주세요'}</h1>
-          {light && <p>밝기 {light.bright}%</p>}
+          {light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
         </div>
+        {light && (
+          <Button className="power" data-on={on ? '' : undefined} onClick={on ? remote.turnOff : remote.turnBackOn}>
+            {on ? '끄기' : '켜기'}
+          </Button>
+        )}
       </div>
-      <LightWindow light={light} />
+      <LightWindow light={light} on={on} sweeping={sweeping} />
       <Tabs.Root className="lights" defaultValue={light?.kind ?? LISTS[0][0]}>
         <Tabs.List className="tabs" aria-label="조명 목록">
           {LISTS.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
@@ -36,7 +43,7 @@ export function Home({ light, standOn }: { light: Light | null; standOn: boolean
           <Tabs.Panel key={name} value={name} className="panel">
             <p className="count">{lights.length}개</p>
             <div className="list">
-              {lights.map((item) => <LightRow key={item.name} light={item} on={item.name === light?.name} />)}
+              {lights.map((item) => <LightRow key={item.name} light={item} on={on && item.name === light?.name} />)}
             </div>
           </Tabs.Panel>
         ))}
