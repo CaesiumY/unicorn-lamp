@@ -1,5 +1,7 @@
 # unicorn-lamp
 
+본체나 베이스로 보내는 명령을 더하거나 바꾸기 전에 `docs/device-protocol.md`를 읽는다. 실물에서만 드러나는 규칙이 있다.
+
 ## Agent skills
 
 ### Issue tracker
