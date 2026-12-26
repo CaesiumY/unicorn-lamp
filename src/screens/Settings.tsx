@@ -18,11 +18,9 @@ type Props = {
   links: Record<Gadget, Link>;
   known: Record<Gadget, boolean>;
   notices: Record<Gadget, Notice | null>;
-  /** 저장한 내 조명이 있으면 true */
-  hasLights: boolean;
 };
 
-export function Settings({ links, known, notices, hasLights }: Props) {
+export function Settings({ links, known, notices }: Props) {
   /** 지금 기기들로 맞바꾼 횟수 */
   const [swaps, setSwaps] = useState(0);
   const changing = Object.values(notices).includes('replacing');
@@ -85,7 +83,7 @@ export function Settings({ links, known, notices, hasLights }: Props) {
           </div>
         )}
       </section>
-      {!canRecall() && <AutoConnect hasLights={hasLights} />}
+      {!canRecall() && <AutoConnect />}
       <Backup />
     </main>
   );

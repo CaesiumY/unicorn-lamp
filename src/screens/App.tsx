@@ -32,7 +32,7 @@ export function App() {
   );
 
   function beneath() {
-    if (screen === 'settings') return <Settings links={{ body, stand }} known={{ body: gadgets.body.known, stand: gadgets.stand.known }} notices={notices} hasLights={saved.length > 0} />;
+    if (screen === 'settings') return <Settings links={{ body, stand }} known={{ body: gadgets.body.known, stand: gadgets.stand.known }} notices={notices} />;
     if (screen === 'make') return <Make on={making} onSaved={() => setList(MINE)} />;
     // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
     if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} on={making} onSaved={() => setList(MINE)} />;

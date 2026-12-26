@@ -118,17 +118,6 @@ test('자동 연결은 Chrome인지 물은 뒤 방법을 알려 주고, 주소�
   await expect(page.getByText('자동 연결은 Chrome에서만 돼요')).toBeVisible();
   await press(page, '앱 주소 복사');
   await expect.poll(copied).toBe(new URL(page.url()).origin);
-
-  // 옮길 내 조명이 있을 때만 백업을 알려 준다.
-  const backup = page.getByText('내 조명은 저절로 옮겨지지 않아요');
-  await expect(backup).toHaveCount(0);
-  await press(page, '뒤로');
-  await page.getByRole('tab', { name: '내 조명' }).click();
-  await press(page, '조명 만들기');
-  await press(page, '저장');
-  await press(page, '설정');
-  await press(page, '아니요');
-  await expect(backup).toBeVisible();
 });
 
 test('좁은 화면에서도 설정의 버튼이 넘치지 않는다', async ({ page }) => {
