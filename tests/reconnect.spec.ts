@@ -254,7 +254,7 @@ test.describe('첫 연결이 끝나지 않으면', () => {
     await button(page, '연결하기').click();
     await expect(button(page, '연결하는 중')).toBeVisible();
     await page.clock.runFor(10_000);
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     await expect(button(page, '연결하기')).toBeEnabled();
   });
 });

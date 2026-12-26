@@ -124,7 +124,6 @@ export async function openConnected(page: Page) {
 export async function openBothConnected(page: Page) {
   await page.goto('/');
   await connectFirstBody(page);
-  await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
   await page.getByRole('button', { name: '연결하기' }).click();
   await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
 }

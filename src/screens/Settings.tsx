@@ -4,7 +4,7 @@ import { canRecall, type Link } from '../device/device.ts';
 import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
-import { remote, type Gadget } from '../remote.ts';
+import { remote, type Gadget, type Replacing } from '../remote.ts';
 
 const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
@@ -16,11 +16,11 @@ type Props = {
   links: Record<Gadget, Link>;
   known: Record<Gadget, boolean>;
   failed: Gadget | null;
-  replacing: ReturnType<typeof remote.getState>['replacing'];
+  replacing: Replacing | null;
 };
 
 export function Settings({ links, known, failed, replacing }: Props) {
-  const [swapped, setSwapped] = useState(false);
+  const [swaps, setSwaps] = useState(0);
   const changing = replacing?.phase === 'connecting';
   // 바꾸지 못했다는 말이 다음에 설정을 열 때까지 남지 않게 한다.
   useEffect(() => remote.clearReplacing, []);
@@ -68,12 +68,12 @@ export function Settings({ links, known, failed, replacing }: Props) {
         })}
         {links.body === 'on' && links.stand === 'on' && (
           <div className="swap">
-            <p className="note" role="status">{swapped ? '맞바꿨어요' : '본체와 베이스가 거꾸로 연결됐나요?'}</p>
+            <p className="note" role="status">{swaps === 0 ? '본체와 베이스가 거꾸로 연결됐나요?' : swaps % 2 ? '맞바꿨어요' : '원래대로 되돌렸어요'}</p>
             <Button
               className="fill-button"
               disabled={changing}
               focusableWhenDisabled
-              onClick={() => { remote.swap(); setSwapped(true); }}
+              onClick={() => { remote.swap(); setSwaps(swaps + 1); }}
             >
               본체와 베이스 맞바꾸기
             </Button>

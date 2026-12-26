@@ -13,7 +13,7 @@ import { TimerRun } from './TimerRun.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, failed, replacing, unapplied, gadgets, light, on, sweeping, showing, playing, timer, saved, draft } = state;
+  const { body, stand, failed, replacing, checkLight, unapplied, gadgets, light, on, sweeping, showing, playing, timer, saved, draft } = state;
   const screen = useScreen();
   // 꺼 둔 채로도 만드는 동안에는 켜진다. 타이머가 끄면 만들던 것도 꺼진다.
   const making = on || draft !== null;
@@ -37,8 +37,19 @@ export function App() {
     // 휴대폰의 앞으로 가기로 다시 열릴 수 있어서, 고칠 수 있는 조명이 켜져 있는지 한 번 더 본다.
     if (screen === 'edit' && light && light.kind !== '연출' && on) return <Make editing={light} on={making} onSaved={() => setList(MINE)} />;
     if (screen === 'timer') return <TimerPick />;
-    if (isUnsorted(gadgets) && body === 'on') return <Check unlit={unapplied.body} />;
-    if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} standFirst={gadgets.stand.known} />;
+    if (!gadgets.body.known) {
+      const checking = isUnsorted(gadgets) && body === 'on';
+      if (checking && checkLight !== 'lighting') return <Check light={checkLight} />;
+      // 불이 켜졌는지 알 때까지는 아직 연결하는 중으로 보인다.
+      return (
+        <First
+          gadget="body"
+          link={checking ? 'connecting' : body}
+          failed={failed === 'body'}
+          stand={gadgets.stand.known ? stand : null}
+        />
+      );
+    }
     if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
     return (
       <Home

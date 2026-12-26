@@ -183,3 +183,32 @@ test.describe('기기를 기억하는 휴대폰에서', () => {
     expect(await stand.attempts()).toEqual([]);
   });
 });
+
+test('불이 켜졌다는 답을 받기 전에는 본체인지 묻지 않는다', async ({ page }) => {
+  await page.clock.install();
+  await page.addInitScript(() => { Object.assign(window.fakeBluetooth.gadgets.본체.switches, { rejects: true }); });
+  await page.goto('/');
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await press(page, '연결하기');
+  await expect(page.getByRole('button', { name: '연결하는 중' })).toBeVisible();
+  await page.clock.runFor(1000);
+  await expect(title(page)).toHaveText('불을 켜지 못했어요');
+
+  await page.evaluate(() => { Object.assign(window.fakeBluetooth.gadgets.본체.switches, { rejects: false, replies: false }); });
+  await press(page, '다시 켜기');
+  await page.clock.runFor(1000);
+  await expect(page.getByRole('button', { name: '불을 켜는 중' })).toBeVisible();
+  await page.clock.runFor(3000);
+  await expect(page.getByRole('button', { name: '다시 켜기' })).toBeVisible();
+});
+
+test('베이스를 정한 뒤 다시 열면, 끊긴 베이스를 연결됐다고 하지 않는다', async ({ page }) => {
+  await page.goto('/');
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await press(page, '아니요');
+  await expect(page.getByText('베이스는 연결됐어요')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('이제 본체만 고르면 돼요')).toBeVisible();
+  await expect(page.getByText('베이스는 연결됐어요')).toHaveCount(0);
+});

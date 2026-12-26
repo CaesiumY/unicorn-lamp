@@ -44,6 +44,11 @@ export class Motion {
     else begin();
   }
 
+  /** 아직 시작하지 않고 release를 기다리는 움직임이 있으면 true */
+  get waiting() {
+    return this.#held !== null;
+  }
+
   /** 기다리던 움직임을 시작한다. 없었으면 false */
   release() {
     const begin = this.#held;

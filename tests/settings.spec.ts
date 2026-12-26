@@ -84,6 +84,9 @@ test('맞바꾸면 다시 고르지 않고 본체와 베이스가 서로 바뀐�
   await openSettings(page);
   await press(page, '본체와 베이스 맞바꾸기');
   await expect(page.getByText('맞바꿨어요')).toBeVisible();
+  await press(page, '본체와 베이스 맞바꾸기');
+  await expect(page.getByText('원래대로 되돌렸어요')).toBeVisible();
+  await press(page, '본체와 베이스 맞바꾸기');
   // 이제 앱이 본체로 아는 것은 원래 베이스였던 기기다.
   await press(page, '본체 연결 끊기');
   await expect.poll(async () => (await stand.state()).connected).toBe(false);
@@ -125,4 +128,111 @@ test('좁은 화면에서도 설정의 버튼이 넘치지 않는다', async ({ 
     await press(page, answer);
     await expectButtonsFit(page);
   }
+});
+
+test('바꾸지 못한 뒤 연결을 끊거나 다시 연결하면 지금 상태가 보인다', async ({ page, newBody }) => {
+  await openSettings(page);
+  await newBody.setPower(true);
+  await newBody.set({ refusals: 1 });
+  await willPick(page, '새 본체');
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+  await press(page, '본체 연결 끊기');
+  await expect(row(page, '본체')).toHaveText('연결 안 됨');
+  await press(page, '본체 연결');
+  await expect(row(page, '본체')).toHaveText('연결됨');
+});
+
+test('베이스를 미뤘어도 본체를 바꿀 때 아는 이름의 베이스는 고를 수 없다', async ({ page, body, stand }) => {
+  await openConnected(page);
+  await press(page, '설정');
+  // 고르는 창에 본체만 나오므로 쓰던 본체를 고르게 된다.
+  await willPick(page, '베이스');
+  await press(page, '본체 바꾸기');
+  await expect(row(page, '본체')).toHaveText('지금 쓰는 기기예요');
+  expect((await body.state()).connected).toBe(true);
+  expect(await stand.attempts()).toEqual([]);
+});
+
+test.describe('시계를 멈추고', () => {
+  /** 켜 둔 조명과 새 본체가 있는 설정 화면을 연다. */
+  async function openStopped(page: Page, newBody: { setPower(on: boolean): Promise<void> }) {
+    await page.clock.install({ time: 0 });
+    await openBothConnected(page);
+    await newBody.setPower(true);
+    await willPick(page, '새 본체');
+    await page.clock.pauseAt(60_000);
+  }
+
+  test('바꾸는 중에 타이머가 끝나면, 새 본체까지 꺼진 것을 확인한 뒤에 껐다고 한다', async ({ page, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '레드 브리딩');
+    await press(page, '타이머');
+    await press(page, '15분');
+    await press(page, '시작');
+    await press(page, '조명 바꾸기');
+    await press(page, '설정');
+    await newBody.set({ hangs: true, rejects: true });
+    await page.clock.runFor(15 * 60_000 - 4000);
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(5000);
+    const ended = page.locator('.timer-run');
+    await expect(ended).toContainText('불을 껐어요');
+
+    await newBody.set({ hangs: false });
+    await page.clock.runFor(15_000);
+    await expect(ended).not.toContainText(/^불을 껐어요/);
+    await newBody.set({ rejects: false });
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    await expect(ended).toContainText(/^불을 껐어요/);
+    expect(await newBody.leds()).toEqual(BLACK);
+  });
+
+  test('본체를 기다리던 연출은 바꾼 본체에서 처음부터 보인다', async ({ page, body, newBody }) => {
+    await openStopped(page, newBody);
+    await body.set({ refusals: 99 });
+    await body.drop();
+    await page.clock.runFor(61_000);
+    await page.getByRole('tab', { name: '연출' }).click();
+    await press(page, 'NT-D');
+    await page.clock.runFor(12_000);
+    await press(page, '설정');
+    await press(page, '본체 바꾸기');
+    await expect(row(page, '본체')).toHaveText('연결됨');
+    await page.clock.runFor(1000);
+    expect(new Set(await newBody.leds()).size).toBeGreaterThan(1);
+    await page.clock.runFor(3000);
+    expect(await newBody.leds()).toEqual(RED);
+  });
+
+  test('이어서 재생 중에 바꾸면 재생을 멈추고 둘을 같은 조명으로 맞춘다', async ({ page, stand, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '이어서 재생');
+    await page.clock.runFor(1000);
+    await press(page, '설정');
+    await press(page, '본체 바꾸기');
+    await expect(row(page, '본체')).toHaveText('연결됨');
+    await page.clock.runFor(30_000);
+    for (const gadget of [stand, newBody]) expect(await gadget.leds()).toEqual(RED);
+    await press(page, '뒤로');
+    await expect(page.getByRole('button', { name: '이어서 재생' })).toBeVisible();
+  });
+
+  test('한쪽에만 켠 조명은 맞바꾸면 새 자리를 따라간다', async ({ page, body, stand, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '블루 브리딩');
+    await page.clock.runFor(200);
+    await press(page, '블루 브리딩 고치기');
+    await press(page, '레드');
+    await press(page, '본체만');
+    await press(page, '저장');
+    await page.clock.runFor(500);
+    const BLUE = Array(17).fill('#2B5BFF');
+    expect([await body.leds(), await stand.leds()]).toEqual([RED, BLUE]);
+    await press(page, '설정');
+    await press(page, '본체와 베이스 맞바꾸기');
+    await page.clock.runFor(500);
+    expect([await body.leds(), await stand.leds()]).toEqual([BLUE, RED]);
+  });
 });

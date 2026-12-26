@@ -57,10 +57,10 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-size: 18px;
   font-weight: 700;
 }
-.primary[data-disabled] { background: #2C2C35; color: #C3C3C6; }
+.primary[data-disabled] { background: #202027; color: #C3C3C6; }
 .primary:focus-visible { outline-offset: 3px; }
 
-.later { flex-shrink: 0; height: 48px; font-size: 16px; font-weight: 600; color: #C3C3C6; }
+.later { flex-shrink: 0; min-height: 52px; border-radius: 26px; background: #2C2C35; font-size: 16px; font-weight: 600; }
 
 .top { flex-shrink: 0; display: flex; align-items: center; height: 44px; padding-left: 8px; }
 .top p { flex: 1; min-width: 0; font-size: 15px; color: #C3C3C6; }

@@ -55,7 +55,7 @@ test.describe('이미 정한 기기를 빼지 못하는 옛 브라우저에서',
     await page.goto('/');
     await connectFirstBody(page);
     await press(page, '연결하기');
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     expect((await body.state()).connected).toBe(true);
     await willPick(page, '베이스');
     await press(page, '연결하기');

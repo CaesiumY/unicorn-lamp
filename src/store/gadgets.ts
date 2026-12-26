@@ -21,7 +21,7 @@ export type SavedGadgets = {
 };
 
 /** 어느 쪽인지 아는 이름. 이름을 저장하지 않던 첫 버전은 이 두 대만 연결할 수 있었다. */
-const KNOWN_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
+export const KNOWN_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
 
 export const NO_GADGETS: SavedGadgets = {
   body: { known: false, name: null, id: null, closed: false },

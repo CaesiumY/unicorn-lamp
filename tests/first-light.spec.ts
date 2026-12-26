@@ -68,7 +68,7 @@ test.describe('연결을 거부하면', () => {
   test('알려 주고 다시 누를 수 있다', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     await connectFirstBody(page);
     await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
   });

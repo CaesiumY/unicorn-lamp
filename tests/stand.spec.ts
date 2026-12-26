@@ -79,7 +79,7 @@ test.describe('베이스가 연결을 거부하면', () => {
     await connectFirstBody(page);
     await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
     await page.getByRole('button', { name: '연결하기' }).click();
-    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요. 다시 눌러 주세요');
+    await expect(page.getByRole('alert')).toHaveText('연결하지 못했어요 다시 눌러 주세요');
     await page.getByRole('button', { name: '나중에' }).click();
 
     await page.getByRole('button', { name: '설정' }).click();

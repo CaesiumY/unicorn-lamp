@@ -7,7 +7,7 @@ import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
-import { gadgetNamed, isUnsorted, loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
+import { gadgetNamed, isUnsorted, KNOWN_NAMES, loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
@@ -15,13 +15,19 @@ import { Timer, type OffResult, type TimerState } from './timer/timer.ts';
 
 export type Gadget = 'body' | 'stand';
 
+/** 다른 기기로 바꾸는 중이거나 바꾸지 못한 자리. 쓰던 기기는 바꿀 때까지 그대로 쓴다. */
+export type Replacing = { gadget: Gadget; phase: 'connecting' | 'failed' | 'same' };
+
+/** 본체인지 확인하는 빨간 불. 처음 켜는 중, 못 켜서 다시 켜는 중, 켜졌음, 켜지 못했음 */
+export type CheckLight = 'lighting' | 'relighting' | 'lit' | 'unlit';
+
 type RemoteState = {
   body: Link;
   stand: Link;
   /** 방금 사용자가 눌렀지만 연결하지 못한 기기 */
   failed: Gadget | null;
-  /** 다른 기기로 바꾸는 중이거나 바꾸지 못한 자리. 쓰던 기기는 바꿀 때까지 그대로 쓴다. */
-  replacing: { gadget: Gadget; phase: 'connecting' | 'failed' | 'same' } | null;
+  replacing: Replacing | null;
+  checkLight: CheckLight;
   /** 연결은 되어 있지만 조명을 바꾸지 못한 기기 */
   unapplied: Record<Gadget, boolean>;
   gadgets: SavedGadgets;
@@ -48,7 +54,7 @@ type RemoteState = {
 const GADGETS: Gadget[] = ['body', 'stand'];
 
 let state: RemoteState = {
-  body: 'off', stand: 'off', failed: null, replacing: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
+  body: 'off', stand: 'off', failed: null, replacing: null, checkLight: 'lighting', unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
   ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0, playing: false,
   timer: null,
 };
@@ -98,10 +104,19 @@ function follow(gadget: Gadget) {
     settleIn(gadget);
     return;
   }
-  // 이름으로 어느 쪽인지 알면 묻지 않는다. 모르면 불만 켜고 사용자의 답(answerBody)을 기다린다.
+  // 이름으로 어느 쪽인지 알면 묻지 않는다. 모르면 불을 켜고 사용자의 답(answerBody)을 기다린다.
   const picked = gadgetNamed(devices[gadget].name);
   if (picked) remote.answerBody(picked === 'body');
-  else sync(gadget);
+  else void lightToCheck('lighting');
+}
+
+/** 처음 고른 기기에 빨간 불을 켠다. 켜졌다는 답을 받은 뒤에야 본체인지 묻는다. */
+async function lightToCheck(phase: 'lighting' | 'relighting') {
+  const device = devices.body;
+  update({ checkLight: phase });
+  const lit = await device.ask(paintCommands(COLORS.레드, FIRST_BRIGHT));
+  // 그사이 끊겼거나 처음부터 다시 하면, 다시 연결될 때 새로 켠다.
+  if (devices.body === device && device.link === 'on') update({ checkLight: lit ? 'lit' : 'unlit' });
 }
 
 /** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. */
@@ -155,8 +170,7 @@ function sync(gadget: Gadget) {
   // 남은 순서가 마지막 모습을 덮지 않게 한다.
   if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
-  if (isUnsorted(state.gadgets)) sendTo(gadget, paintCommands(COLORS.레드, FIRST_BRIGHT));
-  else if (light && isLit(gadget)) sendTo(gadget, lightCommands(light));
+  if (light && isLit(gadget)) sendTo(gadget, lightCommands(light));
   else paint(gadget, BLACK);
 }
 
@@ -331,6 +345,14 @@ async function recall(gadget: Gadget) {
   if (devices[gadget] === device) await reconnect(gadget);
 }
 
+/** 바꿀 기기를 고를 때 뺄 이름. 다른 쪽을 아직 정하지 않았으면, 다른 쪽으로 아는 이름을 뺀다. */
+function namedAsOther(gadget: Gadget) {
+  const other = otherOf(gadget);
+  const name = state.gadgets[other].name ?? KNOWN_NAMES[other];
+  // 맞바꿔 쓰고 있으면 그 이름이 이 자리의 것이다.
+  return name === state.gadgets[gadget].name ? null : name;
+}
+
 /** 화면이 하는 요청은 모두 여기로 온다. 화면은 명령의 바이트를 모른다. */
 export const remote = {
   subscribe(listener: () => void) {
@@ -351,6 +373,7 @@ export const remote = {
   async connect(gadget: Gadget) {
     const device = devices[gadget];
     if (device.link === 'connecting') return;
+    remote.clearReplacing();
     update({ failed: null });
     try {
       const { known, name } = state.gadgets[gadget];
@@ -371,10 +394,16 @@ export const remote = {
   },
 
   disconnect(gadget: Gadget) {
+    remote.clearReplacing();
     remember({ [gadget]: { ...state.gadgets[gadget], closed: true } });
     // LED가 섞인 채로 남지 않게 한다. 섞이지 않았으면 다시 보내지 않아야 조명이 처음부터 다시 움직이지 않는다.
     if (state.sweeping || state.showing) settle([gadget]);
     void devices[gadget].disconnect();
+  },
+
+  /** 켜지 못한 확인용 빨간 불을 다시 켠다. */
+  lightAgain() {
+    void lightToCheck('relighting');
   },
 
   /** 처음 고른 기기가 본체인지 정한다. 아니면 그 기기를 연결된 채로 베이스 자리에 옮긴다. */
@@ -395,7 +424,7 @@ export const remote = {
     update({ failed: null, replacing: { gadget, phase: 'connecting' } });
     try {
       const picked = await next.choose({
-        except: state.gadgets[otherOf(gadget)].name, current: old.id ?? state.gadgets[gadget].id, ready: leaving,
+        except: namedAsOther(gadget), current: old.id ?? state.gadgets[gadget].id, ready: leaving,
       });
       update({ replacing: null });
       if (!picked) return;
@@ -405,13 +434,16 @@ export const remote = {
       return;
     }
     // 도는 움직임이 새 기기의 도중부터 이어지지 않게, 멈추고 마지막 모습으로 맞춘다.
-    const moved = motion.stop();
+    // 본체를 기다리는 움직임은 그대로 두어, 새 본체에서 처음부터 시작하게 한다.
+    const moved = !motion.waiting && motion.stop();
     paint(gadget, BLACK);
     leaving = old.disconnect();
     devices = { ...devices, [gadget]: next };
     update({ [gadget]: next.link, unapplied: { ...state.unapplied, [gadget]: false } });
     settleIn(gadget);
     if (moved) sync(otherOf(gadget));
+    // 타이머가 껐다고 한 것은 쓰던 기기다. 끄던 중이면 위에서 멈췄으니, 새 기기까지 꺼졌는지 다시 확인한다.
+    if (state.timer && ['ending', 'done'].includes(state.timer.phase)) void timer.turnOff();
   },
 
   /** 거꾸로 정한 본체와 베이스를 맞바꾸고, 각자 켜야 할 조명으로 맞춘다. */
