@@ -22,7 +22,7 @@ test('본체를 연결하면 베이스를 묻고, 연결하면 조명이 둘 다
 for (const [slow, quick] of [['본체', '베이스'], ['베이스', '본체']] as const) {
   test(`${slow}가 느리고 답하지 않아도 ${quick}는 바로 바뀐다`, async ({ page, body, stand }) => {
     await openBothConnected(page);
-    await body.forgetCheck();
+    for (const gadget of [body, stand]) await gadget.forgetCheck();
     const [slowOne, quickOne] = slow === '본체' ? [body, stand] : [stand, body];
     await slowOne.set({ stalls: true, replies: false });
     await page.getByRole('button', { name: '블루 브리딩' }).click();
