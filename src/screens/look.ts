@@ -1,12 +1,80 @@
-import type { Light } from '../light/light.ts';
+import { MIXES, type BasicLight, type Effect, type Mix } from '../light/light.ts';
 
-const dark = (color: string) => `color-mix(in srgb, ${color} 24%, black)`;
+type Look = {
+  /** 목록에서 조명을 알아보게 하는 동그라미의 배경 */
+  dot: string;
+  /** 빛 창의 바탕과, 그 위에서 움직이는 빛 */
+  under: string;
+  glow: string;
+  width?: string;
+  move?: string;
+  /** 빛 위에 덮는 칸막이 */
+  lines?: string;
+};
 
-/** 목록에서 조명을 알아보게 하는 동그라미의 배경. */
-export function dotOf({ color, effect }: Light) {
+const BLACK = '#17171C';
+const RISE = 'stack 1.6s linear 1';
+
+function oneColor(c: string, effect: Effect): Look {
+  const deep = `color-mix(in srgb, ${c} 24%, black)`;
   switch (effect) {
-    case '솔리드': return color;
-    case '브리딩': return `radial-gradient(circle, ${color} 30%, ${dark(color)} 78%)`;
-    case '플로우': return `linear-gradient(90deg, ${color}, ${dark(color)})`;
+    case '솔리드': return { dot: c, under: c, glow: c };
+    case '라이즈': return { dot: c, under: BLACK, glow: c, move: RISE };
+    case '브리딩': return {
+      dot: `radial-gradient(circle, ${c} 30%, ${deep} 78%)`,
+      under: BLACK, glow: c, move: 'breathe 4s ease-in-out infinite',
+    };
+    case '스트로브': return {
+      dot: `linear-gradient(90deg, ${c} 50%, ${deep} 50%)`,
+      under: BLACK, glow: c, move: 'blink 1.4s linear infinite',
+    };
+    case '코멧': return {
+      dot: `linear-gradient(90deg, ${deep} 8%, ${c} 66%, #FFFFFF 78%, ${deep} 79%)`,
+      under: deep, glow: `linear-gradient(90deg, transparent, ${c} 82%, #FFFFFF)`,
+      width: '40%', move: 'comet 2.4s linear infinite',
+    };
+    case '플로우': return {
+      dot: `linear-gradient(90deg, ${c}, ${deep})`,
+      under: c, glow: `linear-gradient(90deg, ${c}, ${deep}, ${c}) 0 0 / 200% 100%`, move: 'flow 4s linear infinite',
+    };
+    case '스택': return {
+      dot: `linear-gradient(90deg, ${c} 27%, ${deep} 27% 34%, ${c} 34% 61%, ${deep} 61%)`,
+      under: deep, glow: c, move: 'stack 4s steps(8) infinite',
+      lines: `repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 3px), ${deep} calc(12.5% - 3px) 12.5%)`,
+    };
+    case '마퀴': return {
+      dot: `repeating-linear-gradient(90deg, ${c} 0 25%, ${deep} 25% 50%)`,
+      under: deep, glow: `repeating-linear-gradient(90deg, ${c} 0 12.5%, ${deep} 12.5% 25%) 0 0 / 200% 100%`,
+      move: 'flow 8s linear infinite',
+    };
+    case '체이스': return {
+      dot: `linear-gradient(90deg, ${deep} 40%, ${c} 40% 62%, ${deep} 62%)`,
+      under: deep, glow: c, width: '18%', move: 'chase 2s linear infinite',
+    };
+    case '커튼': return {
+      dot: `linear-gradient(90deg, ${deep} 24%, ${c} 24% 76%, ${deep} 76%)`,
+      under: deep, glow: c, move: 'curtain 3s ease-in-out infinite',
+    };
   }
 }
+
+const BLINK = 'blink 1.4s linear infinite';
+const MIX_MOVES: Partial<Record<Mix, string>> = {
+  3: BLINK, 12: BLINK, 13: BLINK, 4: 'flow 8s steps(6) infinite', 203: RISE, 206: RISE,
+};
+
+function manyColors(mix: Mix): Look {
+  const { colors } = MIXES[mix];
+  const ring = [...colors, colors[0]].join(', ');
+  const move = MIX_MOVES[mix] ?? 'flow 8s linear infinite';
+  return {
+    dot: `conic-gradient(${ring})`,
+    under: move === RISE ? BLACK : colors[0],
+    glow: `linear-gradient(90deg, ${ring}) 0 0 / 200% 100%`,
+    move,
+  };
+}
+
+/** 조명이 화면에서 어떻게 보이는지. 움직임의 이름은 app.css에 있다. */
+export const lookOf = (light: BasicLight): Look =>
+  light.kind === '한 가지 색' ? oneColor(light.color, light.effect) : manyColors(light.mix);

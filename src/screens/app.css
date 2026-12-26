@@ -31,6 +31,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   gap: 12px;
   max-width: 480px;
   height: 100dvh;
+  overflow-y: auto;
   margin: 0 auto;
   padding:
     calc(12px + env(safe-area-inset-top)) 16px
@@ -56,25 +57,99 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 
 .status { flex-shrink: 0; padding-left: 8px; font-size: 15px; line-height: 44px; color: #C3C3C6; }
 
-.now { flex-shrink: 0; min-height: 66px; padding-left: 8px; }
+.now {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 66px;
+  padding-left: 8px;
+}
+.now-text { min-width: 0; }
 .now h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.3; }
 .now p { margin-top: 2px; font-size: 17px; line-height: 1.4; color: #C3C3C6; font-variant-numeric: tabular-nums; }
 
+.window {
+  position: relative;
+  flex: 1 0 160px;
+  border-radius: 32px;
+  background: #202027;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.window[data-lit] { cursor: ew-resize; }
+.fill, .glow-layer, .glow-lines, .ring { position: absolute; inset: 0; }
+.fill, .grip { transition: 240ms cubic-bezier(.23, 1, .32, 1); }
+.fill { transition-property: clip-path, opacity; }
+.grip { transition-property: transform; }
+.window[data-held] :is(.fill, .grip) { transition: none; }
+.glow-layer { overflow: hidden; animation: appear 200ms ease; }
+.glow { position: absolute; inset: 0 auto 0 0; }
+.bright { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+.grip { position: absolute; inset: 0 20px 0 14px; pointer-events: none; }
+.grip::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 56px;
+  margin-top: -28px;
+  border-radius: 3px;
+  background: #FFFFFF;
+  box-shadow: 0 0 0 3px #17171C;
+}
+.ring { border-radius: 32px; pointer-events: none; }
+.bright:focus-visible ~ .ring { box-shadow: inset 0 0 0 3px #FFFFFF; }
+
 .lights {
-  min-height: 0;
-  margin-top: auto;
-  padding: 8px;
+  flex: 0 1 440px;
+  /* 탭과 개수 줄, 조명 한 줄까지는 남긴다. 그보다 낮은 화면에서는 .screen이 스크롤된다. */
+  min-height: 164px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 0;
   border-radius: 28px;
   background: #202027;
+  overflow: hidden;
+}
+.tabs { flex-shrink: 0; display: flex; padding: 4px; border-radius: 26px; background: #17171C; }
+.tabs button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 22px;
+  color: #C3C3C6;
+  font-size: 15px;
+  font-weight: 600;
+}
+.tabs button[data-active] { background: #2C2C35; color: #FFFFFF; }
+.panel { min-height: 0; display: flex; flex-direction: column; }
+.panel:focus-visible { outline: none; }
+.panel:focus-visible .list { outline: 3px solid #FFFFFF; outline-offset: -3px; border-radius: 20px; }
+.count {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #C3C3C6;
+}
+.list {
+  min-height: 0;
+  padding-bottom: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-width: none;
 }
 .light {
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  height: 54px;
+  min-height: 54px;
   padding: 0 12px;
   border-radius: 20px;
   text-align: left;
@@ -85,7 +160,17 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .dot { flex-shrink: 0; width: 34px; height: 34px; border-radius: 17px; }
 .name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
+@keyframes appear { from { opacity: 0; } }
+@keyframes breathe { 50% { opacity: .35; } }
+@keyframes flow { to { background-position: 200% 0; } }
+@keyframes stack { from { clip-path: inset(0 100% 0 0); } 85%, to { clip-path: inset(0); } }
+@keyframes comet { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes chase { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+@keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .15; } }
+@keyframes curtain { from { clip-path: inset(0 50%); } 80%, to { clip-path: inset(0); } }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
+  .fill, .grip { transition: none; }
   button:active { transform: none; }
 }

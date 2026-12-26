@@ -1,15 +1,18 @@
 import { BODY_NAME, Device, type Link } from './device/device.ts';
-import { lightCommand, type Light } from './light/light.ts';
+import { brightCommand, lightCommand, type BasicLight, type Light } from './light/light.ts';
+import { loadLastLight, saveLastLight } from './store/last-light.ts';
 
 type RemoteState = {
   body: Link;
   /** 방금 연결하지 못했으면 true */
   connectFailed: boolean;
-  /** 지금 켜진 조명. 앱을 열고 아직 고르지 않았으면 null */
+  /** 마지막에 켠 조명. 한 번도 고르지 않았으면 null */
   light: Light | null;
 };
 
-let state: RemoteState = { body: 'off', connectFailed: false, light: null };
+const FIRST_BRIGHT = 80;
+
+let state: RemoteState = { body: 'off', connectFailed: false, light: loadLastLight() };
 const listeners = new Set<() => void>();
 
 function update(change: Partial<RemoteState>) {
@@ -37,8 +40,19 @@ export const remote = {
     }
   },
 
-  turnOn(light: Light) {
+  turnOn(picked: BasicLight | Light) {
+    const light = { bright: state.light?.bright ?? FIRST_BRIGHT, ...picked };
     body.send(lightCommand(light));
     update({ light });
+    saveLastLight(light);
+  },
+
+  /** 지금 조명의 밝기를 1~100으로 바꾼다. */
+  setBright(bright: number) {
+    if (!state.light || state.light.bright === bright) return;
+    const light = { ...state.light, bright };
+    body.send(brightCommand(bright));
+    update({ light });
+    saveLastLight(light);
   },
 };
