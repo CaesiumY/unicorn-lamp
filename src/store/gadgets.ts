@@ -18,8 +18,8 @@ export type SavedGadgets = {
   standPostponed: boolean;
 };
 
-/** 이름을 저장하지 않던 첫 버전은 이 두 대만 연결할 수 있었다. 쓰던 휴대폰에서 다시 고르지 않게 한다. */
-const FIRST_VERSION_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
+/** 어느 쪽인지 아는 이름. 이름을 저장하지 않던 첫 버전은 이 두 대만 연결할 수 있었다. */
+const KNOWN_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
 
 export const NO_GADGETS: SavedGadgets = {
   body: { known: false, name: null, closed: false },
@@ -30,12 +30,18 @@ export const NO_GADGETS: SavedGadgets = {
 /** 본체도 베이스도 정하지 않았으면 true. 이때 연결된 기기는 어느 쪽인지 확인하는 중이다. */
 export const isUnsorted = ({ body, stand }: SavedGadgets) => !body.known && !stand.known;
 
+/** 이름만 보고 본체인지 베이스인지 알려 준다. 모르는 이름이면 null */
+export function gadgetNamed(name: string | null) {
+  if (name === KNOWN_NAMES.body) return 'body';
+  return name === KNOWN_NAMES.stand ? 'stand' : null;
+}
+
 export function loadGadgets(): SavedGadgets {
   const saved = readStored(KEY) as any;
   const gadget = (key: 'body' | 'stand'): SavedGadget => {
     const value = saved?.[key];
     if (value?.known !== true) return NO_GADGETS[key];
-    const name = value.name === undefined ? FIRST_VERSION_NAMES[key] : value.name;
+    const name = value.name === undefined ? KNOWN_NAMES[key] : value.name;
     // 이름이 깨졌으면 어느 기기인지 알 수 없으니 다시 고르게 한다.
     if (typeof name !== 'string' || !name) return NO_GADGETS[key];
     return { known: true, name, closed: value.closed === true };

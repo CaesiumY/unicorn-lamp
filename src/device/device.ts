@@ -14,7 +14,7 @@ const LAST_WORDS_MS = 500;
 const SIGNAL_MS = 10_000;
 const RETRY_GAPS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
 
-/** 본체와 베이스의 이름은 모두 이것으로 시작하고, 뒤는 기기마다 다르다. */
+/** 본체와 베이스의 이름은 모두 이것으로 시작한다. 뒤가 킷마다 다른지는 아직 모른다. */
 const NAME_PREFIX = '632-';
 
 export const canUseBluetooth = () => Boolean(navigator.bluetooth);

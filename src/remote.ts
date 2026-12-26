@@ -7,7 +7,7 @@ import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
-import { isUnsorted, loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
+import { gadgetNamed, isUnsorted, loadGadgets, NO_GADGETS, saveGadgets, type SavedGadgets } from './store/gadgets.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
@@ -86,9 +86,14 @@ function follow(gadget: Gadget) {
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
   if (state.failed === gadget) update({ failed: null });
-  // 무엇을 골랐는지 모르면 불만 켜고 사용자의 답(answerBody)을 기다린다.
-  if (isUnsorted(state.gadgets)) sync(gadget);
-  else settleIn(gadget);
+  if (!isUnsorted(state.gadgets)) {
+    settleIn(gadget);
+    return;
+  }
+  // 이름으로 어느 쪽인지 알면 묻지 않는다. 모르면 불만 켜고 사용자의 답(answerBody)을 기다린다.
+  const picked = gadgetNamed(devices[gadget].name);
+  if (picked) remote.answerBody(picked === 'body');
+  else sync(gadget);
 }
 
 /** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. */
@@ -363,7 +368,7 @@ export const remote = {
     void devices[gadget].disconnect();
   },
 
-  /** 처음 고른 기기에 켠 빨간 불이 본체에서 보였는지. 아니면 그 기기를 연결된 채로 베이스 자리에 옮긴다. */
+  /** 처음 고른 기기가 본체인지 정한다. 아니면 그 기기를 연결된 채로 베이스 자리에 옮긴다. */
   answerBody(yes: boolean) {
     if (state.gadgets.body.known || devices.body.link !== 'on') return;
     if (!yes) {

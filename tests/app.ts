@@ -9,6 +9,7 @@ export { expect, UNKNOWN_COLOR };
 
 const DEFAULTS: FakeOptions = {
   supported: true, remembers: false, remembered: [], recallMs: 0, cancelsChooser: false, picks: '본체', excludes: true, gadgets: {},
+  names: { 본체: '632-221bedd30f4f8', 베이스: '632-2214e0e594727' },
 };
 
 /** 시험에서 가짜 본체나 베이스를 들여다보고 조작하는 손잡이. */
@@ -91,10 +92,10 @@ export const test = base.extend<Fixtures>({
   stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
 });
 
-/** 처음 연 앱에서 본체를 골라, 불빛 질문에 답한다. */
+/** 처음 연 앱에서 본체를 골라, 베이스를 묻는 화면까지 간다. */
 export async function connectFirstBody(page: Page) {
   await press(page, '연결하기');
-  await press(page, '네');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('베이스도 연결할까요?');
 }
 
 /** 앱을 열고 본체를 연결한 뒤, 베이스는 미루고 첫 화면까지 간다. */

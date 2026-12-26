@@ -30,6 +30,8 @@ export type FakeOptions = {
   picks: GadgetName;
   /** false면 exclusionFilters를 모르는 옛 브라우저처럼 군다. */
   excludes: boolean;
+  /** 블루투스 이름. 처음 값은 앱이 어느 쪽인지 아는 이름이다. */
+  names: Record<GadgetName, string>;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
 
@@ -232,11 +234,11 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     }
   }
 
-  const make = (key: GadgetName, name: string) =>
-    new Gadget(name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
+  const make = (key: GadgetName) =>
+    new Gadget(options.names[key], { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
-    본체: make('본체', '632-221bedd30f4f8'),
-    베이스: make('베이스', '632-2214e0e594727'),
+    본체: make('본체'),
+    베이스: make('베이스'),
   };
 
   const remembered = () => new Set<GadgetName>(
