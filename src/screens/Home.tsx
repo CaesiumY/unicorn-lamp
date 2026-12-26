@@ -7,7 +7,7 @@ import type { TimerState } from '../timer/timer.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf, shownName } from './look.ts';
 import { openScreen } from './navigation.ts';
-import { PICKING_TEXT } from './picking.ts';
+import { PICKING_TEXT, useNotices } from './picking.ts';
 import { timeLeft } from './time.ts';
 
 export const MINE = '내 조명';
@@ -52,6 +52,7 @@ function statusOf(gadgets: Gadget[]) {
 export function Home(props: Props) {
   const { light, on, sweeping, showing, playing, timer, saved, gadgets, picking, list, onList } = props;
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
+  useNotices();
   const link = linkOf(gadgets);
   // 고르는 창이 떠 있는 동안에도 연결하는 중으로 보인다.
   const unlinked = link === 'on' ? null : UNLINKED[picking === 'connecting' ? 'connecting' : link];
@@ -77,7 +78,7 @@ export function Home(props: Props) {
       </div>
       {missing('lost') ? (
         <Alert text={picked || '기기 하나와 연결이 끊겼어요'} action="다시 연결" onAct={remote.connectRest} />
-      ) : missing('off') && (
+      ) : (missing('off') || (!unlinked && picked)) && (
         <Alert text={picked || '다른 기기도 연결해 주세요'} action="연결하기" onAct={remote.connectRest} />
       )}
       {!unlinked && gadgets.some(({ unapplied }) => unapplied) && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}

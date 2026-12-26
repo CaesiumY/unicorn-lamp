@@ -433,3 +433,41 @@ test.describe('첫 버전에서 직접 끊어 둔 기기는', () => {
     expect(await body.attempts()).toEqual([]);
   });
 });
+
+test('더하는 중에 첫 화면으로 가도, 연결하지 못하면 거기서 알린다', async ({ page, stand }) => {
+  await page.clock.install();
+  await openConnected(page);
+  await press(page, '설정');
+  await stand.set({ hangs: true });
+  await press(page, '기기 추가');
+  await press(page, '뒤로');
+  await expect(status(page)).toHaveText(/연결됨/);
+  await page.clock.runFor(11_000);
+  await expect(page.getByRole('alert')).toContainText('연결하지 못했어요');
+  // 거기서 바로 다시 고를 수 있다.
+  await stand.set({ hangs: false });
+  await page.clock.runFor(100);
+  await press(page, '연결하기');
+  await expect(status(page)).toHaveText('기기 2개 연결됨');
+});
+
+test.describe('첫 버전의 기록에서 이름으로 찾은 기기는', () => {
+  test.use({ fake: { remembers: true, remembered: ['본체'] } });
+  test('다시 골라 실패해도 잊지 않고, 앱으로 돌아오면 다시 연결한다', async ({ page, body }) => {
+    await page.clock.install();
+    await page.addInitScript(() => {
+      localStorage.setItem('gadgets', JSON.stringify({ body: { known: true, closed: false }, stand: { known: false, closed: false } }));
+      window.fakeBluetooth.gadgets.본체.switches.hangs = true;
+    });
+    await page.goto('/');
+    await expect(title(page)).toHaveText('다시 연결하는 중');
+    await press(page, '설정');
+    await press(page, '기기 추가');
+    await page.clock.runFor(40_000);
+    await expect(page.locator('.add-gadget').getByRole('status')).toHaveText('연결하지 못했어요');
+    await body.set({ hangs: false });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.clock.runFor(1000);
+    await expect(row(page, 1)).toHaveText('연결됨');
+  });
+});

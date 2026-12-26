@@ -3,7 +3,7 @@ import { canRecall, type Link } from '../device/device.ts';
 import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
-import { PICKING_TEXT } from './picking.ts';
+import { PICKING_TEXT, useNotices } from './picking.ts';
 import { remote, type Gadget, type Picking } from '../remote.ts';
 
 const STATE_TEXT: Record<Link, string> = {
@@ -12,6 +12,7 @@ const STATE_TEXT: Record<Link, string> = {
 
 export function Settings({ gadgets, picking }: { gadgets: Gadget[]; picking: Picking | null }) {
   const adding = picking === 'connecting';
+  useNotices();
   return (
     <main className="screen">
       <div className="bar">

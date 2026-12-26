@@ -331,6 +331,18 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     expect(await body.leds()).toEqual(DARK);
   });
 
+  test('직접 끊은 기기만 켜져 있으면, 다시 끄기는 닿지 않는 기기 대신 그 기기를 끈다', async ({ page, body }) => {
+    await runUntil(page, 60, reopenWithoutStand);
+    await press(page, '조명 바꾸기');
+    await press(page, '설정');
+    await press(page, '기기 1 연결 끊기');
+    await page.clock.runFor(90_000);
+    await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    expect(await body.leds()).toEqual(DARK);
+  });
+
   test('앱을 연 뒤로 연결된 적 없는 베이스도 닿으면 끈다', async ({ page, stand }) => {
     await runUntil(page, 5, reopenWithoutStand);
     await stand.setPower(true);

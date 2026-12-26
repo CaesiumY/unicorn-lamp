@@ -375,10 +375,11 @@ export const remote = {
       slot = { ...slotOf({ name, id, closed: false }), isNew: true };
       slots = [...slots, slot];
     }
+    const guessed = !slot.device && slot.id !== id;
     slot.device = device;
     const linked = await device.open();
     // 이름만 같고 다른 기기일 수 있어서, 연결해 보지 못했으면 그 자리를 비워 둔다.
-    if (!linked && slot.id !== id) slot.device = null;
+    if (!linked && guessed) slot.device = null;
     if (slot.isNew) slots = slots.filter((each) => each !== slot);
     publish();
     update({ picking: linked ? null : 'failed' });
@@ -476,8 +477,11 @@ export const remote = {
 
   /** 타이머가 끄지 못한 불을 다시 끈다. */
   async retryTimerOff() {
-    // 모두 직접 끊었거나 앱을 연 뒤로 연결된 적이 없으면 연결부터 해야 끌 수 있다.
-    if (slots.every(({ closed, seen }) => closed || !seen)) await remote.connectAll();
+    // 모두 직접 끊었거나 앱을 연 뒤로 연결된 적이 없으면 연결부터 해야 끌 수 있다. 불을 켜 둔 기기부터 찾는다.
+    if (slots.every(({ closed, seen }) => closed || !seen)) {
+      const lit = slots.filter(({ seen }) => seen);
+      await (lit.length > 0 ? connectSome(lit) : remote.connectAll());
+    }
     await timer.turnOff();
   },
 
