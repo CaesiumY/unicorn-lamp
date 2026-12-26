@@ -10,8 +10,7 @@ const GADGETS = [['body', '본체'], ['stand', '베이스']] as const;
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
-/** notPicked는 이 화면의 바꾸기로 바로 풀 수 있어서 따로 알리지 않는다. */
-const NOTICE_TEXT: Record<Exclude<Notice, 'notPicked'>, string> = {
+const NOTICE_TEXT: Record<Notice, string> = {
   connectFailed: '연결하지 못했어요', replacing: '바꾸는 중', replaceFailed: '바꾸지 못했어요', sameDevice: '쓰던 기기예요',
 };
 
@@ -47,7 +46,7 @@ export function Settings({ links, known, notices, hasLights }: Props) {
             <div key={gadget} className="gadget">
               <span>
                 {name}
-                <span role="status">{notice && notice !== 'notPicked' ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
+                <span role="status">{notice ? NOTICE_TEXT[notice] : STATE_TEXT[link]}</span>
               </span>
               <div>
                 {known[gadget] && (

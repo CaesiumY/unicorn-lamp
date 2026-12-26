@@ -9,6 +9,8 @@ body {
   overscroll-behavior: none;
 }
 h1, p { margin: 0; }
+/* 여러 줄이 되면 줄 길이를 고르게 맞춰, 마지막 줄에 낱말 하나만 남지 않게 한다. */
+h1, h2, p, li, .alert span { text-wrap: balance; }
 h1 { font-size: 30px; font-weight: 700; line-height: 1.35; letter-spacing: -.02em; }
 
 button {
@@ -39,7 +41,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 }
 
 .intro { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; }
-.intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; text-wrap: balance; }
+.intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; }
 .intro p span { display: block; }
 /* 도움말이 한 줄이든 두 줄이든 제목이 같은 자리에 있게 한다. */
 .intro h1 + p { min-height: 3em; }
@@ -97,11 +99,19 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 600;
 }
 
-.backup { display: grid; gap: 8px; padding: 10px; }
+.backup { position: relative; }
+.backup button {
+  width: 100%;
+  min-height: 58px;
+  padding: 0 16px;
+  border-radius: 20px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
+}
 .backup [role='status'] { font-size: 15px; color: #C3C3C6; }
-/* 비어 있어도 화면 낭독기가 바뀐 글을 읽도록 남겨 두되, 간격은 차지하지 않게 한다. */
-.restored-note:empty { margin-top: -8px; }
-.restored-note:not(:empty) { padding: 0 12px 4px; }
+.saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
+.restored-note:not(:empty) { padding: 0 16px 10px; }
 
 .fill-button {
   display: flex;

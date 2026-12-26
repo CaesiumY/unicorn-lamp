@@ -62,7 +62,6 @@ export function App() {
         saved={saved}
         body={body}
         stand={stand}
-        notPicked={{ body: notices.body === 'notPicked', stand: notices.stand === 'notPicked' }}
         standWanted={gadgets.stand.known && !gadgets.stand.closed}
         unapplied={unapplied.body || unapplied.stand}
         list={list}

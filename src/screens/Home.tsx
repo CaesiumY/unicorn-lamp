@@ -1,9 +1,8 @@
 import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
-import type { ReactNode } from 'react';
 import type { Link } from '../device/device.ts';
 import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
-import { remote, type Gadget } from '../remote.ts';
+import { remote } from '../remote.ts';
 import type { TimerState } from '../timer/timer.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf, shownName } from './look.ts';
@@ -22,8 +21,6 @@ type Props = {
   saved: SavedLight[];
   body: Link;
   stand: Link;
-  /** 써 온 기기를 찾는 창을 고르지 않고 닫았으면 true */
-  notPicked: Record<Gadget, boolean>;
   /** 써 온 베이스이고 직접 끊지 않았으면 true. 끊겨 있으면 알린다. */
   standWanted: boolean;
   /** 조명을 바꾸지 못했으면 true */
@@ -52,12 +49,10 @@ const STAND_STATUS: Record<Link, string> = {
 };
 
 export function Home(props: Props) {
-  const { light, on, sweeping, showing, playing, timer, saved, body, stand, notPicked, standWanted, unapplied, list, onList } = props;
+  const { light, on, sweeping, showing, playing, timer, saved, body, stand, standWanted, unapplied, list, onList } = props;
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   const unlinked = body === 'on' ? null : UNLINKED[body];
   const standMissing = !unlinked && standWanted;
-  // 다른 기기로 바꾼 사람은 옛 기기를 아무리 찾아도 연결할 수 없다.
-  const maybeNew = body === 'lost' || notPicked.body;
   return (
     <main className="screen">
       <div className="top">
@@ -79,15 +74,13 @@ export function Home(props: Props) {
         <Alert text="베이스 연결이 끊겼어요" action="다시 연결" onAct={() => remote.connect('stand')} />
       )}
       {standMissing && stand === 'off' && (
-        <Alert text={notPicked.stand ? <>베이스가 안 보이나요?<br />설정에서 바꿀 수 있어요</> : '베이스를 연결해 주세요'} action="연결하기" onAct={() => remote.connect('stand')} />
+        <Alert text="베이스를 연결해 주세요" action="연결하기" onAct={() => remote.connect('stand')} />
       )}
       {!unlinked && unapplied && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}
       <div className="now">
         <div className="now-text">
           <h1 data-name={!unlinked && light ? '' : undefined}>{unlinked?.title ?? light?.name ?? '조명을 골라 주세요'}</h1>
-          {unlinked ? (
-            <p>{unlinked.help}{maybeNew && <><br />기기를 새로 샀다면 설정에서 바꾸세요</>}</p>
-          ) : light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
+          {unlinked ? <p>{unlinked.help}</p> : light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
         </div>
         {!unlinked && light && (
           <Button className="power" data-on={on ? '' : undefined} onClick={on ? remote.turnOff : remote.turnBackOn}>
@@ -129,7 +122,7 @@ export function Home(props: Props) {
   );
 }
 
-function Alert({ text, action, onAct }: { text: ReactNode; action: string; onAct: () => void }) {
+function Alert({ text, action, onAct }: { text: string; action: string; onAct: () => void }) {
   return (
     <div className="alert" role="alert">
       <span>{text}</span>

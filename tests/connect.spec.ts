@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { connectFirstBody, expect, openBothConnected, openConnected, press, test, willPick } from './app.ts';
+import { connectFirstBody, expect, openConnected, press, test, willPick } from './app.ts';
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 });
 const status = (page: Page) => page.getByRole('status');
@@ -68,44 +68,4 @@ test('저장된 이름이 깨져 있으면 처음 연결부터 시작한다', as
   await page.goto('/');
   await expect(title(page)).toHaveText('본체를 연결해 주세요');
   await expect(page.getByRole('tab')).toHaveCount(0);
-});
-
-test('써 온 기기를 고르지 않고 창을 닫으면, 새 기기는 설정에서 바꾸라고 알려 준다', async ({ page }) => {
-  const hint = page.getByText('기기를 새로 샀다면 설정에서 바꾸세요');
-  await openConnected(page);
-  await page.reload();
-  await expect(title(page)).toHaveText('본체를 연결해 주세요');
-  await expect(hint).toHaveCount(0);
-  await page.evaluate(() => { window.fakeBluetooth.options.cancelsChooser = true; });
-  await press(page, '연결하기');
-  await expect(hint).toBeVisible();
-  await press(page, '설정');
-  await expect(page.getByText('연결 안 됨')).toHaveCount(2);
-  await press(page, '뒤로');
-  await page.evaluate(() => { window.fakeBluetooth.options.cancelsChooser = false; });
-  await press(page, '연결하기');
-  await expect(status(page)).toHaveText('본체 연결됨');
-  await expect(hint).toHaveCount(0);
-});
-
-test('끝내 다시 연결하지 못해도 새 기기는 설정에서 바꾸라고 알려 준다', async ({ page, body }) => {
-  await page.clock.install();
-  await openConnected(page);
-  await body.set({ refusals: 99 });
-  await body.drop();
-  await expect(title(page)).toHaveText('다시 연결하는 중');
-  await expect(page.getByText('기기를 새로 샀다면 설정에서 바꾸세요')).toHaveCount(0);
-  await page.clock.runFor(70_000);
-  await expect(title(page)).toHaveText('연결이 끊겼어요');
-  await expect(page.getByText('기기를 새로 샀다면 설정에서 바꾸세요')).toBeVisible();
-});
-
-test('써 온 베이스를 고르지 않고 창을 닫아도 설정에서 바꾸라고 알려 준다', async ({ page }) => {
-  await openBothConnected(page);
-  await page.reload();
-  await press(page, '연결하기');
-  await expect(page.getByRole('alert')).toContainText('베이스를 연결해 주세요');
-  await page.evaluate(() => { window.fakeBluetooth.options.cancelsChooser = true; });
-  await press(page, '연결하기');
-  await expect(page.getByRole('alert')).toContainText('설정에서 바꿀 수 있어요');
 });

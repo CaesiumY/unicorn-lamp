@@ -316,8 +316,13 @@ for (const large of LARGE_TEXT) {
     // 저장했다는 말은 잠깐만 보여서, 시계를 멈추고 잰다.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
     await press(page, '파일로 내보내기');
-    await expect(page.getByRole('button', { name: '저장했어요' })).toBeVisible();
-    await expectNothingHidden(page);
+    // 저장했다는 말은 버튼 안의 오른쪽에 겹쳐 보인다. 버튼의 글자와 만나지만 않으면 된다.
+    const edges = await page.locator('.backup').evaluate((group) => {
+      const range = document.createRange();
+      const boxOf = (el: Element) => { range.selectNodeContents(el); return range.getBoundingClientRect(); };
+      return { label: boxOf(group.querySelector('button')!).right, note: boxOf(group.querySelector('.saved-note')!).left };
+    });
+    expect(edges.note).toBeGreaterThan(edges.label);
   });
 }
 
