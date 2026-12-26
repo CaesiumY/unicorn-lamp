@@ -79,6 +79,8 @@ type Fixtures = {
   fake: Partial<FakeOptions>;
   body: GadgetHandle;
   stand: GadgetHandle;
+  /** 이름이 본체와 같은 다른 킷의 본체. 켜야 고르는 창에 나온다. */
+  newBody: GadgetHandle;
 };
 
 export const test = base.extend<Fixtures>({
@@ -90,7 +92,19 @@ export const test = base.extend<Fixtures>({
   },
   body: async ({ page }, use) => use(new GadgetHandle(page, '본체')),
   stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
+  newBody: async ({ page }, use) => use(new GadgetHandle(page, '새 본체')),
 });
+
+/** 버튼이 모두 화면 옆으로 넘치지 않고, 누르기 쉬운 크기인지. 시험은 화면 밖의 버튼도 누를 수 있어서 따로 잰다. */
+export async function expectButtonsFit(page: Page) {
+  const { width } = page.viewportSize()!;
+  for (const button of await page.getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
+}
 
 /** 처음 연 앱에서 본체를 골라, 베이스를 묻는 화면까지 간다. */
 export async function connectFirstBody(page: Page) {

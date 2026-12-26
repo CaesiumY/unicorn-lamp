@@ -34,11 +34,11 @@ export function Backup() {
     <>
       <h2 className="group-name" id="backup-name">내 조명 백업</h2>
       <section className="group backup" aria-labelledby="backup-name">
-        <Button onClick={() => { download('내 조명.json', remote.backup()); setExported((count) => count + 1); }}>
+        <Button className="fill-button" onClick={() => { download('내 조명.json', remote.backup()); setExported((count) => count + 1); }}>
           파일로 내보내기
         </Button>
         <span role="status" className="saved-note">{exported ? '저장했어요' : ''}</span>
-        <Button onClick={() => { setRestored(''); picker.current!.click(); }}>파일에서 불러오기</Button>
+        <Button className="fill-button" onClick={() => { setRestored(''); picker.current!.click(); }}>파일에서 불러오기</Button>
         <p role="status" className="restored-note">{restored}</p>
         <input ref={picker} type="file" accept=".json,application/json" hidden onChange={(event) => restore(event.target)} />
       </section>

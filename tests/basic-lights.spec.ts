@@ -2,7 +2,7 @@ import { expect, openConnected, test } from './app.ts';
 
 // 종류와 번호, 이어서 초록, 빨강, 파랑. 오렌지, 옐로, 웜 화이트는 화면 색보다 초록이 적다.
 const LIGHTS = {
-  '한 가지 색': [
+  단색: [
     ['레드 브리딩', '01 02 23 FF 38'],
     ['블루 브리딩', '01 02 5B 2B FF'],
     ['화이트 솔리드', '01 01 FF FF FF'],

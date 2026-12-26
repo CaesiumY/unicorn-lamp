@@ -1,4 +1,4 @@
-import { Device, type Link } from './device/device.ts';
+import { Device, SameDevice, type Link } from './device/device.ts';
 import type { Command } from './device/queue.ts';
 import { ledCommand, mainColor } from './light/leds.ts';
 import { BLACK, changeCommands, COLORS, FIRST_BRIGHT, idOf, lightCommands, paintCommands, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
@@ -20,6 +20,8 @@ type RemoteState = {
   stand: Link;
   /** 방금 사용자가 눌렀지만 연결하지 못한 기기 */
   failed: Gadget | null;
+  /** 다른 기기로 바꾸는 중이거나 바꾸지 못한 자리. 쓰던 기기는 바꿀 때까지 그대로 쓴다. */
+  replacing: { gadget: Gadget; phase: 'connecting' | 'failed' | 'same' } | null;
   /** 연결은 되어 있지만 조명을 바꾸지 못한 기기 */
   unapplied: Record<Gadget, boolean>;
   gadgets: SavedGadgets;
@@ -46,7 +48,7 @@ type RemoteState = {
 const GADGETS: Gadget[] = ['body', 'stand'];
 
 let state: RemoteState = {
-  body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
+  body: 'off', stand: 'off', failed: null, replacing: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
   ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0, playing: false,
   timer: null,
 };
@@ -73,6 +75,12 @@ let leaving: Promise<unknown> = Promise.resolve();
 
 const otherOf = (gadget: Gadget): Gadget => (gadget === 'body' ? 'stand' : 'body');
 
+/** 두 기기의 자리를 연결된 채로 맞바꾼다. */
+function swapDevices() {
+  devices = { body: devices.stand, stand: devices.body };
+  update({ body: state.stand, stand: state.body, unapplied: { body: state.unapplied.stand, stand: state.unapplied.body } });
+}
+
 function remember(change: Partial<SavedGadgets>) {
   const gadgets = { ...state.gadgets, ...change };
   update({ gadgets });
@@ -86,7 +94,7 @@ function follow(gadget: Gadget) {
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
   if (state.failed === gadget) update({ failed: null });
-  if (!isUnsorted(state.gadgets)) {
+  if (gadget === 'stand' || !isUnsorted(state.gadgets)) {
     settleIn(gadget);
     return;
   }
@@ -99,7 +107,8 @@ function follow(gadget: Gadget) {
 /** 연결된 기기를 이 자리의 것으로 기억하고, 지금 상태로 맞춘다. */
 function settleIn(gadget: Gadget) {
   connectedThisSession.add(gadget);
-  remember({ [gadget]: { known: true, name: devices[gadget].name, closed: false } });
+  const { name, id } = devices[gadget];
+  remember({ [gadget]: { known: true, name, id, closed: false } });
   // 본체를 기다리던 연출이 있으면 마지막 모습으로 맞추는 대신 처음부터 보여 준다.
   if (gadget === 'stand' || !motion.release()) sync(gadget);
   // 다 끄지 못했다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
@@ -315,9 +324,9 @@ async function reconnect(gadget: Gadget) {
 }
 
 async function recall(gadget: Gadget) {
-  const { name, closed } = state.gadgets[gadget];
+  const { name, id, closed } = state.gadgets[gadget];
   const device = devices[gadget];
-  if (!name || !(await device.recall(name, !closed))) return;
+  if (!name || !(await device.recall(name, id, !closed))) return;
   // 찾는 사이에 사용자가 기기를 다시 고르기 시작했으면 그만둔다.
   if (devices[gadget] === device) await reconnect(gadget);
 }
@@ -346,7 +355,7 @@ export const remote = {
     try {
       const { known, name } = state.gadgets[gadget];
       // 아직 정하지 않은 기기는 잘못 골랐을 수 있어서, 연결한 적이 있어도 다시 고르게 한다.
-      if (!known || !device.remembered) await device.choose(name, state.gadgets[otherOf(gadget)].name, leaving);
+      if (!known || !device.remembered) await device.choose({ wanted: name, except: state.gadgets[otherOf(gadget)].name, ready: leaving });
       else if (!(await device.reconnect()) && device.link === 'lost') update({ failed: gadget });
     } catch (error) {
       console.warn(error);
@@ -371,11 +380,58 @@ export const remote = {
   /** 처음 고른 기기가 본체인지 정한다. 아니면 그 기기를 연결된 채로 베이스 자리에 옮긴다. */
   answerBody(yes: boolean) {
     if (state.gadgets.body.known || devices.body.link !== 'on') return;
-    if (!yes) {
-      devices = { body: devices.stand, stand: devices.body };
-      update({ body: state.stand, stand: state.body, unapplied: { body: state.unapplied.stand, stand: state.unapplied.body } });
-    }
+    if (!yes) swapDevices();
     settleIn(yes ? 'body' : 'stand');
+  },
+
+  /**
+   * 이 자리의 기기를 다른 기기로 바꾼다. 새 기기가 연결된 뒤에야 쓰던 기기를 끄고 끊는다.
+   * 고르는 창을 띄우므로, 누른 자리에서 바로 불러야 한다.
+   */
+  async replace(gadget: Gadget) {
+    if (state.replacing?.phase === 'connecting') return;
+    const old = devices[gadget];
+    const next = newDevice();
+    update({ failed: null, replacing: { gadget, phase: 'connecting' } });
+    try {
+      const picked = await next.choose({
+        except: state.gadgets[otherOf(gadget)].name, current: old.id ?? state.gadgets[gadget].id, ready: leaving,
+      });
+      update({ replacing: null });
+      if (!picked) return;
+    } catch (error) {
+      console.warn(error);
+      update({ replacing: { gadget, phase: error instanceof SameDevice ? 'same' : 'failed' } });
+      return;
+    }
+    // 도는 움직임이 새 기기의 도중부터 이어지지 않게, 멈추고 마지막 모습으로 맞춘다.
+    const moved = motion.stop();
+    paint(gadget, BLACK);
+    leaving = old.disconnect();
+    devices = { ...devices, [gadget]: next };
+    update({ [gadget]: next.link, unapplied: { ...state.unapplied, [gadget]: false } });
+    settleIn(gadget);
+    if (moved) sync(otherOf(gadget));
+  },
+
+  /** 거꾸로 정한 본체와 베이스를 맞바꾸고, 각자 켜야 할 조명으로 맞춘다. */
+  swap() {
+    // 바꾸는 중에 자리가 달라지면, 새 기기가 엉뚱한 자리에 들어간다.
+    if (state.replacing?.phase === 'connecting') return;
+    motion.stop();
+    swapDevices();
+    update({ failed: null, replacing: null });
+    const { body, stand } = state.gadgets;
+    remember({ body: stand, stand: body });
+    const connected = [...connectedThisSession].map(otherOf);
+    connectedThisSession.clear();
+    connected.forEach((gadget) => connectedThisSession.add(gadget));
+    syncAll();
+  },
+
+  /** 바꾸기의 결과를 알렸으니 치운다. */
+  clearReplacing() {
+    if (state.replacing && state.replacing.phase !== 'connecting') update({ replacing: null });
   },
 
   /**
@@ -390,7 +446,7 @@ export const remote = {
     devices = { body: newDevice(), stand: newDevice() };
     connectedThisSession.clear();
     remember(NO_GADGETS);
-    update({ body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false } });
+    update({ body: 'off', stand: 'off', failed: null, replacing: null, unapplied: { body: false, stand: false } });
     leaving = Promise.all(before.map((device) => device.disconnect()));
   },
 

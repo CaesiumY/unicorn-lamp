@@ -5,7 +5,7 @@ import { remote } from '../remote.ts';
 import { BackButton } from './BackButton.tsx';
 import { DeleteButton } from './DeleteButton.tsx';
 import { LightWindow } from './LightWindow.tsx';
-import { lookOf } from './look.ts';
+import { lookOf, shownName } from './look.ts';
 import { goBack } from './navigation.ts';
 
 const KINDS = ['한 가지 색', '여러 색'] as const;
@@ -198,7 +198,7 @@ function Segments<T extends string>({ label, names, picked, onPick }: {
   return (
     <div className="tabs" role="group" aria-label={label}>
       {names.map((name) => (
-        <Button key={name} aria-pressed={name === picked} onClick={() => onPick(name)}>{name}</Button>
+        <Button key={name} aria-pressed={name === picked} onClick={() => onPick(name)}>{shownName(name)}</Button>
       ))}
     </div>
   );

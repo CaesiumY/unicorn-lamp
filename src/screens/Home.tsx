@@ -6,7 +6,7 @@ import { remote } from '../remote.ts';
 import type { TimerState } from '../timer/timer.ts';
 import { Alert } from './Alert.tsx';
 import { LightWindow } from './LightWindow.tsx';
-import { lookOf } from './look.ts';
+import { lookOf, shownName } from './look.ts';
 import { openScreen } from './navigation.ts';
 import { timeLeft } from './time.ts';
 
@@ -93,7 +93,7 @@ export function Home(props: Props) {
       {unlinked?.action && <Button className="primary" onClick={remote.connectAll}>{unlinked.action}</Button>}
       <Tabs.Root className="lights" value={list ?? (light?.id ? MINE : light?.kind ?? lists[0][0])} onValueChange={onList}>
         <Tabs.List className="tabs" aria-label="조명 목록">
-          {lists.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
+          {lists.map(([name]) => <Tabs.Tab key={name} value={name}>{shownName(name)}</Tabs.Tab>)}
         </Tabs.List>
         {lists.map(([name, lights]) => (
           <Tabs.Panel key={name} value={name} className="panel">

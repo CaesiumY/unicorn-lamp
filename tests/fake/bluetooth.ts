@@ -1,4 +1,5 @@
-export type GadgetName = '본체' | '베이스';
+/** 새 본체는 킷을 바꿀 때 고를 기기다. 이름이 본체와 같고, 처음에는 꺼져 있다. */
+export type GadgetName = '본체' | '베이스' | '새 본체';
 
 export type GadgetSwitches = {
   /** 꺼져 있으면 고르는 창에 안 나오고, 연결도 안 되고, 신호도 없다. */
@@ -31,7 +32,7 @@ export type FakeOptions = {
   /** false면 exclusionFilters를 모르는 옛 브라우저처럼 군다. */
   excludes: boolean;
   /** 블루투스 이름. 처음 값은 앱이 어느 쪽인지 아는 이름이다. */
-  names: Record<GadgetName, string>;
+  names: Record<'본체' | '베이스', string>;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
 
@@ -120,9 +121,9 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     state: GadgetState = { connected: false, leds: Array(HEAD).fill('#000000'), bright: 100, speed: 88, direction: 0 };
     gatt: object;
 
-    constructor(readonly name: string, readonly switches: GadgetSwitches) {
+    constructor(id: string, readonly name: string, readonly switches: GadgetSwitches) {
       super();
-      this.id = name;
+      this.id = id;
       const gadget = this;
       this.gatt = {
         device: this,
@@ -235,10 +236,11 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   }
 
   const make = (key: GadgetName) =>
-    new Gadget(options.names[key], { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
+    new Gadget(key, options.names[key === '새 본체' ? '본체' : key], { powered: key !== '새 본체', replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
     본체: make('본체'),
     베이스: make('베이스'),
+    '새 본체': make('새 본체'),
   };
 
   const remembered = () => new Set<GadgetName>(
@@ -247,7 +249,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   const bluetooth = {
     async requestDevice({ filters, exclusionFilters = [] }: { filters: NameFilter[]; exclusionFilters?: NameFilter[] }) {
       if (!navigator.userActivation.isActive) throw fail('SecurityError', '사용자가 누른 것이 아님');
-      const listed = (['본체', '베이스'] as const).filter((key) => {
+      const listed = (['본체', '베이스', '새 본체'] as const).filter((key) => {
         const matches = ({ name, namePrefix }: NameFilter) =>
           (name === undefined || name === gadgets[key].name) && gadgets[key].name.startsWith(namePrefix ?? '');
         return gadgets[key].switches.powered && filters.some(matches) && !(options.excludes && exclusionFilters.some(matches));

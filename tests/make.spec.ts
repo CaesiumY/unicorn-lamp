@@ -50,7 +50,7 @@ test('이름은 고른 것을 따라 바뀌고, 직접 쓰면 그 이름을 유�
   await nameBox(page).fill('');
   await expect(nameBox(page)).toHaveValue('');
   await nameBox(page).fill('자기 전');
-  await press(page, '한 가지 색');
+  await press(page, '단색');
   await press(page, '레드');
   await expect(nameBox(page)).toHaveValue('자기 전');
   await press(page, '저장');
@@ -87,7 +87,7 @@ test('검은색을 직접 골라도 머리까지 검고, 저장해 다시 켜도
   await page.getByLabel('직접 고르기').fill('#000000');
   await expect.poll(() => body.leds()).toEqual(black);
   await press(page, '저장');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await expect.poll(() => body.leds()).toEqual(Array(17).fill('#FF2338'));
   await page.getByRole('tab', { name: '내 조명' }).click();
@@ -181,7 +181,7 @@ test('꺼지는 도중에 "본체만" 조명을 켜면 베이스는 마저 꺼�
   await openMake(page);
   await press(page, '본체만');
   await press(page, '저장');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await press(page, '끄기');
   await page.clock.runFor(1000);
@@ -219,7 +219,7 @@ for (const [target, picked, other] of [['본체만', '본체', '베이스'], ['�
     await expect.poll(() => mine.leds()).toEqual(Array(17).fill('#2BD964'));
     await expect.poll(async () => (await theirs.commands()).at(-1)).toBe(RED_FLOW);
 
-    await page.getByRole('tab', { name: '한 가지 색' }).click();
+    await page.getByRole('tab', { name: '단색' }).click();
     await press(page, '레드 플로우');
     for (const gadget of [body, stand]) await expect.poll(async () => (await gadget.commands()).at(-1)).toBe(RED_FLOW);
   });
@@ -237,7 +237,7 @@ test('이름이 같은 조명도 따로 저장되고, 누른 것만 켜진 것�
   await rows.nth(0).click();
   await expect(rows.nth(0)).toHaveAttribute('aria-pressed', 'true');
   await expect(rows.nth(1)).toHaveAttribute('aria-pressed', 'false');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await expect(page.getByRole('button', { pressed: true })).toHaveCount(0);
 });
 

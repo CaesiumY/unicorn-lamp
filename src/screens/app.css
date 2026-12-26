@@ -39,7 +39,12 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 }
 
 .intro { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; }
-.intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; }
+.intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; text-wrap: balance; }
+.intro p span { display: block; }
+/* 도움말이 한 줄이든 두 줄이든 제목이 같은 자리에 있게 한다. */
+.intro h1 + p { min-height: 3em; }
+.answers { flex-shrink: 0; display: flex; gap: 8px; }
+.answers button { flex: 1; width: auto; }
 .intro [role='alert'] { color: #FFFFFF; }
 
 .primary {
@@ -69,13 +74,15 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .gadget {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 58px;
+  gap: 8px;
+  min-height: 64px;
   padding: 0 6px 0 16px;
   font-size: 17px;
   font-weight: 500;
 }
-.gadget [role='status'] { margin-left: 10px; font-size: 15px; font-weight: 400; color: #C3C3C6; }
+.gadget > span { flex: 1; min-width: 0; line-height: 1.4; }
+.gadget [role='status'] { display: block; font-size: 15px; font-weight: 400; color: #C3C3C6; }
+.gadget button[data-disabled] { color: #7A7A85; }
 .gadget button {
   flex-shrink: 0;
   height: 44px;
@@ -86,26 +93,53 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 600;
 }
 
-.backup { position: relative; }
-.wide, .backup button {
+.backup { position: relative; display: grid; gap: 8px; padding: 10px; }
+.backup [role='status'] { font-size: 15px; color: #C3C3C6; }
+.saved-note { position: absolute; top: 10px; right: 24px; line-height: 48px; pointer-events: none; }
+/* 비어 있어도 화면 낭독기가 바뀐 글을 읽도록 남겨 두되, 간격은 차지하지 않게 한다. */
+.restored-note:empty { margin-top: -8px; }
+.restored-note:not(:empty) { padding: 0 12px 4px; }
+
+.fill-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: 100%;
-  min-height: 58px;
+  min-height: 48px;
   padding: 0 16px;
   border-radius: 20px;
-  text-align: left;
-  font-size: 17px;
-  font-weight: 500;
+  background: #2C2C35;
+  font-size: 15px;
+  font-weight: 600;
 }
-.backup [role='status'] { font-size: 15px; color: #C3C3C6; }
-.saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
-.restored-note:not(:empty) { padding: 0 16px 10px; }
+.fill-button[data-disabled] { color: #7A7A85; }
+.fill-button svg { flex-shrink: 0; }
+.note { font-size: 15px; line-height: 1.5; color: #C3C3C6; }
+.swap { padding: 4px; }
+.swap .note { margin: 0 12px 8px; }
 
-.auto > p { padding: 10px 16px 0; font-size: 16px; line-height: 1.5; }
-.auto ol { margin: 8px 0 6px; padding: 0 16px 0 36px; font-size: 15px; line-height: 1.6; color: #C3C3C6; }
-.auto code { font: inherit; color: #FFFFFF; overflow-wrap: anywhere; user-select: all; }
-.copy { display: flex; align-items: center; }
-.copy .wide { flex: 1; }
-.copy [role='status'] { padding-right: 16px; font-size: 15px; color: #C3C3C6; }
+.auto { padding: 14px 10px 10px; }
+.auto p { margin-inline: 12px; }
+.auto > p:first-child { margin-bottom: 10px; font-size: 17px; font-weight: 500; }
+.auto > .note { margin-block: 12px 6px; }
+.auto ol { display: grid; gap: 12px; margin: 16px 0 6px; padding: 0 0 0 32px; font-size: 16px; line-height: 1.5; }
+.auto li::marker { font-weight: 700; color: #C3C3C6; }
+.auto code {
+  display: block;
+  margin: 8px 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: #17171C;
+  font: inherit;
+  font-size: 14px;
+  color: #C3C3C6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.yes-no { display: flex; gap: 8px; }
+.yes-no .chip { flex: 1; }
+.other-browser { display: grid; gap: 10px; margin-top: 12px; }
 
 .alert {
   flex-shrink: 0;

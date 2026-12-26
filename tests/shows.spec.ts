@@ -77,7 +77,7 @@ test('도중에 다른 조명을 누르면 바로 멈추고 그 조명이 켜진
   await press(page, 'NT-D');
   await page.clock.runFor(1000);
   await body.forget();
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await page.clock.runFor(5000);
   expect(await body.commands()).toEqual([RED_FLOW]);
@@ -202,7 +202,7 @@ test('연결을 기다리는 연출은 다른 조명을 누르면 취소된다',
   await body.drop();
   await body.forget();
   await press(page, 'NT-D');
-  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await page.getByRole('tab', { name: '단색' }).click();
   await press(page, '레드 플로우');
   await body.set({ hangs: false });
   await page.clock.runFor(5000);

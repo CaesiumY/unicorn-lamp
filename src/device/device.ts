@@ -28,6 +28,19 @@ export const canRecall = () => Boolean(navigator.bluetooth?.getDevices);
  */
 export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 
+/** 바꾸려고 고른 기기가 지금 쓰는 기기일 때 던진다. */
+export class SameDevice extends Error {}
+
+type Choice = {
+  /** 이 이름만 보여 준다. 없으면 except를 뺀 모든 본체와 베이스를 보여 준다. */
+  wanted?: string | null;
+  except?: string | null;
+  /** 지금 쓰는 기기의 id. 이것을 고르면 SameDevice를 던진다. */
+  current?: string | null;
+  /** 같은 기기의 앞 연결이 늦게 끊기며 새 연결까지 끊지 않게, 이것을 기다린 뒤에 연결한다. */
+  ready: Promise<unknown>;
+};
+
 /** 본체나 베이스 한 대의 연결, 다시 연결, 명령 줄. */
 export class Device {
   link: Link = 'off';
@@ -59,29 +72,30 @@ export class Device {
     return this.#device?.name ?? null;
   }
 
+  /** 기기마다 다른 값. 이름은 다른 킷과 같을 수 있다. 없으면 null */
+  get id() {
+    return this.#device?.id ?? null;
+  }
+
   /** 보낸 명령을 기기가 받지 못했으면 true */
   get failing() {
     return this.#replies?.failing ?? false;
   }
 
-  /** 휴대폰이 허락해 둔 기기를 이름으로 찾는다. expected면 찾는 동안에도 다시 연결하는 중으로 보인다. */
-  async recall(wanted: string, expected: boolean) {
+  /** 휴대폰이 허락해 둔 기기를 id로, 없으면 이름으로 찾는다. expected면 찾는 동안에도 다시 연결하는 중으로 보인다. */
+  async recall(name: string, id: string | null, expected: boolean) {
     if (!canRecall()) return false;
     if (expected) this.#setLink('retrying');
     const devices = await navigator.bluetooth.getDevices().catch(() => []);
     // 찾는 사이에 사용자가 직접 고르기 시작했으면 그쪽에 맡긴다.
     if (this.#device || this.link === 'connecting') return false;
-    this.#device = devices.find(({ name }) => name === wanted) ?? null;
+    this.#device = devices.find((each) => each.id === id) ?? devices.find((each) => each.name === name) ?? null;
     if (!this.#device && expected) this.#setLink('off');
     return this.remembered;
   }
 
-  /**
-   * 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다.
-   * wanted가 있으면 그 이름만, 없으면 except를 뺀 모든 본체와 베이스를 보여 준다.
-   * 같은 기기의 앞 연결이 늦게 끊기며 새 연결까지 끊지 않게, ready를 기다린 뒤에 연결한다.
-   */
-  async choose(wanted: string | null, except: string | null, ready: Promise<unknown>) {
+  /** 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다. */
+  async choose({ wanted, except, current, ready }: Choice) {
     this.#setLink('connecting');
     const { signal: stop } = this.#stop = new AbortController();
     let device: BluetoothDevice;
@@ -101,6 +115,7 @@ export class Device {
     try {
       // 빼 달라는 것을 모르는 옛 브라우저에서는 이미 정한 기기를 또 고를 수 있다.
       if (except && device.name === except) throw new Error('이미 정한 기기');
+      if (device.id === current) throw new SameDevice();
       await ready;
       stop.throwIfAborted();
       await this.#open(device, stop);

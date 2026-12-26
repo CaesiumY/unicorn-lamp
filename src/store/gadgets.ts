@@ -7,6 +7,8 @@ type SavedGadget = {
   known: boolean;
   /** 블루투스 이름. known이 아니면 null */
   name: string | null;
+  /** 휴대폰이 기기마다 붙인 값. 저장하지 않던 때의 기록이면 null */
+  id: string | null;
   /** 설정에서 직접 끊었으면 true. 저절로 다시 연결하지 않는다. */
   closed: boolean;
 };
@@ -22,8 +24,8 @@ export type SavedGadgets = {
 const KNOWN_NAMES = { body: '632-221bedd30f4f8', stand: '632-2214e0e594727' };
 
 export const NO_GADGETS: SavedGadgets = {
-  body: { known: false, name: null, closed: false },
-  stand: { known: false, name: null, closed: false },
+  body: { known: false, name: null, id: null, closed: false },
+  stand: { known: false, name: null, id: null, closed: false },
   standPostponed: false,
 };
 
@@ -44,7 +46,7 @@ export function loadGadgets(): SavedGadgets {
     const name = value.name === undefined ? KNOWN_NAMES[key] : value.name;
     // 이름이 깨졌으면 어느 기기인지 알 수 없으니 다시 고르게 한다.
     if (typeof name !== 'string' || !name) return NO_GADGETS[key];
-    return { known: true, name, closed: value.closed === true };
+    return { known: true, name, id: typeof value.id === 'string' ? value.id : null, closed: value.closed === true };
   };
   return { body: gadget('body'), stand: gadget('stand'), standPostponed: saved?.standPostponed === true };
 }

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, press, test, willPick } from './app.ts';
+import { expect, expectButtonsFit, press, test, willPick } from './app.ts';
 
 // 앱이 모르는 이름이라, 어느 쪽인지 불빛으로 물어야 한다.
 const STRANGERS = { names: { 본체: '632-aaaaaaaaaaaaa', 베이스: '632-bbbbbbbbbbbbb' } };
@@ -16,6 +16,7 @@ test('처음 고른 기기에 빨간 불을 켜고 본체인지 물은 뒤, 답�
   await press(page, '연결하기');
   await expect(title(page)).toHaveText('본체가 빨갛게 켜졌나요?');
   await expect(page.getByRole('button')).toHaveText(['네', '아니요']);
+  await expectButtonsFit(page);
   await expect.poll(() => body.leds()).toEqual(RED);
   expect((await body.state()).bright).toBe(80);
 
@@ -134,16 +135,51 @@ test('연결하는 도중 처음부터 다시를 누르면, 그만둔 연결의 
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('빨간 불을 켜지 못하면 알리고, 다시 켤 수 있다', async ({ page, body }) => {
+test('빨간 불을 켜지 못하면 묻지 않고, 다시 켠 뒤에 묻는다', async ({ page, body }) => {
   await page.addInitScript(() => { window.fakeBluetooth.gadgets.본체.switches.rejects = true; });
   await page.goto('/');
   await press(page, '연결하기');
-  await expect(page.getByRole('alert')).toContainText('불을 켜지 못했어요');
-  await expect(page.getByText('불이 켜진 뒤에 답해 주세요')).toBeVisible();
+  await expect(title(page)).toHaveText('불을 켜지 못했어요');
+  await expect(page.getByRole('button')).toHaveText(['다시 켜기', '처음부터 다시', '불이 켜져 있어요']);
+  await expectButtonsFit(page);
   await body.set({ rejects: false });
   await press(page, '다시 켜기');
   await expect.poll(() => body.leds()).toEqual(RED);
-  await expect(page.getByRole('alert')).toHaveCount(0);
   await press(page, '네');
   await expect(title(page)).toHaveText('베이스도 연결할까요?');
+});
+
+test('불은 켜졌는데 답하지 않는 기기도 연결할 수 있다', async ({ page, body }) => {
+  await page.addInitScript(() => { window.fakeBluetooth.gadgets.본체.switches.replies = false; });
+  await page.goto('/');
+  await press(page, '연결하기');
+  await expect(title(page)).toHaveText('불을 켜지 못했어요');
+  expect(await body.leds()).toEqual(RED);
+  await press(page, '불이 켜져 있어요');
+  await press(page, '네');
+  await expect(title(page)).toHaveText('베이스도 연결할까요?');
+});
+
+test.describe('기기를 기억하는 휴대폰에서', () => {
+  test.use({ fake: { ...STRANGERS, remembers: true } });
+  test('이름을 모르는 기기도 다시 열면 묻지 않고 저절로 연결한다', async ({ page }) => {
+    await page.goto('/');
+    await press(page, '연결하기');
+    await press(page, '네');
+    await press(page, '연결하기');
+    await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+    await page.reload();
+    await expect(status(page)).toHaveText('본체, 베이스 연결됨');
+  });
+
+  test('처음부터 다시를 누른 뒤에는 앱을 다시 열어도 저절로 연결하지 않는다', async ({ page, stand }) => {
+    await page.goto('/');
+    await willPick(page, '베이스');
+    await press(page, '연결하기');
+    await press(page, '아니요');
+    await press(page, '처음부터 다시');
+    await page.reload();
+    await expect(title(page)).toHaveText('본체를 연결해 주세요');
+    expect(await stand.attempts()).toEqual([]);
+  });
 });

@@ -103,3 +103,6 @@ export function lookOf(light: BasicLight): Look {
   const look = light.kind === '한 가지 색' ? oneColor(light.color, light.effect) : manyColors(light.mix);
   return { ...look, move: look.move && paced(look.move, light) };
 }
+
+/** 목록과 종류의 화면 이름. 저장된 조명과 백업 파일에는 원래 이름이 그대로 쓰인다. */
+export const shownName = (name: string) => (name === '한 가지 색' ? '단색' : name);
