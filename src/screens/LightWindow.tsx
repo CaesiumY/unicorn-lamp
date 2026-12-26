@@ -9,13 +9,13 @@ const SLOP = 8;
 
 type Drag = { id: number; x: number; y: number; bright: number; room: number; moving: boolean };
 
-/** 지금 조명의 색과 움직임이 보이고, 옆으로 밀면 민 만큼 밝기가 바뀌는 큰 창. */
-export function LightWindow({ light }: { light: Light | null }) {
+/** 지금 조명의 색과 움직임이 보이고, 옆으로 밀면 민 만큼 밝기가 바뀌는 큰 창. 끄면 아래에서 위로 어두워진다. */
+export function LightWindow({ light, on, sweeping }: { light: Light | null; on: boolean; sweeping: boolean }) {
   const drag = useRef<Drag | null>(null);
   const [held, setHeld] = useState(false);
 
   function grab(event: PointerEvent<HTMLDivElement>) {
-    if (!light || drag.current) return;
+    if (!light || !on || drag.current) return;
     const { pointerId: id, clientX: x, clientY: y, currentTarget } = event;
     drag.current = { id, x, y, bright: light.bright, room: currentTarget.offsetWidth - GRIP_ROOM, moving: false };
     currentTarget.setPointerCapture(id);
@@ -51,7 +51,8 @@ export function LightWindow({ light }: { light: Light | null }) {
   return (
     <div
       className="window"
-      data-lit={light ? '' : undefined}
+      data-lit={light && on ? '' : undefined}
+      data-sweeping={sweeping ? '' : undefined}
       data-held={held ? '' : undefined}
       onPointerDown={grab}
       onPointerMove={move}
@@ -65,7 +66,7 @@ export function LightWindow({ light }: { light: Light | null }) {
             aria-hidden="true"
             style={{
               opacity: 0.55 + 0.45 * light.bright / 100,
-              clipPath: `inset(0 calc((100% - ${GRIP_ROOM}px) * ${1 - at}) 0 0 round 32px)`,
+              clipPath: `inset(0 calc((100% - ${GRIP_ROOM}px) * ${1 - at}) ${on ? 0 : 100}% 0 round 32px)`,
             }}
           >
             <Glow light={light} />
@@ -76,6 +77,7 @@ export function LightWindow({ light }: { light: Light | null }) {
             type="range"
             min="1"
             max="100"
+            disabled={!on}
             value={light.bright}
             onChange={(event) => remote.setBright(Number(event.target.value))}
           />

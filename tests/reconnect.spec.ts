@@ -342,3 +342,19 @@ test('베이스를 미룬 뒤 자동 연결이 막힌 휴대폰에서 다시 열
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(title(page)).toHaveText('조명을 골라 주세요');
 });
+
+test('끄지 못했으면 알리고, 다시 적용을 누르면 꺼진다', async ({ page, body }) => {
+  await stopClock(page);
+  await openConnected(page);
+  await button(page, '레드 플로우').click();
+  await page.clock.runFor(100);
+  await body.set({ rejects: true });
+  await button(page, '끄기').click();
+  await page.clock.runFor(2_500);
+  await expect(page.getByRole('alert')).toContainText(FAILED);
+  await body.set({ rejects: false });
+  await button(page, '다시 적용').click();
+  await page.clock.runFor(100);
+  expect(await body.leds()).toEqual(Array(17).fill('#000000'));
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});

@@ -117,6 +117,11 @@ export class Device {
     this.#queue?.push(command);
   }
 
+  /** 아직 보내지 않은 명령을 버린다. */
+  dropWaiting() {
+    this.#queue?.clear();
+  }
+
   #try(device: BluetoothDevice) {
     clearTimeout(this.#timer);
     this.#trying ??= this.#attempt(device).finally(() => {

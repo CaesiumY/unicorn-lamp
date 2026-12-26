@@ -121,6 +121,18 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .now h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.3; }
 .now p { margin-top: 2px; font-size: 17px; line-height: 1.4; color: #C3C3C6; font-variant-numeric: tabular-nums; }
 
+.power {
+  flex-shrink: 0;
+  width: 80px;
+  height: 56px;
+  border-radius: 28px;
+  background: #FFFFFF;
+  color: #17171C;
+  font-size: 17px;
+  font-weight: 700;
+}
+.power[data-on] { background: #2C2C35; color: #FFFFFF; }
+
 .window {
   position: relative;
   flex: 1 0 160px;
@@ -133,7 +145,9 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .fill, .glow-layer, .glow-lines, .ring { position: absolute; inset: 0; }
 .fill, .grip { transition: 240ms cubic-bezier(.23, 1, .32, 1); }
 .fill { transition-property: clip-path, opacity; }
-.grip { transition-property: transform; }
+.grip { transition-property: transform, opacity; }
+.window:not([data-lit]) .grip { opacity: 0; }
+.window[data-sweeping] .fill { transition: clip-path 2s linear; }
 .window[data-held] :is(.fill, .grip) { transition: none; }
 .glow-layer { overflow: hidden; animation: appear 200ms ease; }
 .glow { position: absolute; inset: 0 auto 0 0; }
@@ -222,6 +236,6 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; }
-  .fill, .grip { transition: none; }
+  .window :is(.fill, .grip) { transition: none !important; }
   button:active { transform: none; }
 }

@@ -11,6 +11,8 @@ const LISTS = Object.entries(BASIC_LIGHTS);
 
 type Props = {
   light: Light | null;
+  on: boolean;
+  sweeping: boolean;
   body: Link;
   stand: Link;
   /** 써 온 베이스이고 직접 끊지 않았으면 true. 끊겨 있으면 알린다. */
@@ -37,7 +39,7 @@ const STAND_STATUS: Record<Link, string> = {
   lost: '본체 연결됨',
 };
 
-export function Home({ light, body, stand, standWanted, unapplied }: Props) {
+export function Home({ light, on, sweeping, body, stand, standWanted, unapplied }: Props) {
   const apart = body === 'on' ? null : APART[body];
   const standApart = !apart && standWanted;
   return (
@@ -62,10 +64,15 @@ export function Home({ light, body, stand, standWanted, unapplied }: Props) {
       <div className="now">
         <div className="now-text">
           <h1>{apart?.title ?? light?.name ?? '조명을 골라 주세요'}</h1>
-          {apart ? <p>{apart.help}</p> : light && <p>밝기 {light.bright}%</p>}
+          {apart ? <p>{apart.help}</p> : light && <p>{on ? `밝기 ${light.bright}%` : '꺼져 있어요'}</p>}
         </div>
+        {!apart && light && (
+          <Button className="power" data-on={on ? '' : undefined} onClick={on ? remote.turnOff : remote.turnBackOn}>
+            {on ? '끄기' : '켜기'}
+          </Button>
+        )}
       </div>
-      <LightWindow light={apart ? null : light} />
+      <LightWindow light={apart ? null : light} on={on} sweeping={sweeping} />
       {apart?.action && <Button className="primary" onClick={remote.connectAll}>{apart.action}</Button>}
       <Tabs.Root className="lights" defaultValue={light?.kind ?? LISTS[0][0]}>
         <Tabs.List className="tabs" aria-label="조명 목록">
@@ -75,7 +82,7 @@ export function Home({ light, body, stand, standWanted, unapplied }: Props) {
           <Tabs.Panel key={name} value={name} className="panel">
             <p className="count">{lights.length}개</p>
             <div className="list">
-              {lights.map((item) => <LightRow key={item.name} light={item} on={!apart && item.name === light?.name} />)}
+              {lights.map((item) => <LightRow key={item.name} light={item} on={!apart && on && item.name === light?.name} />)}
             </div>
           </Tabs.Panel>
         ))}
