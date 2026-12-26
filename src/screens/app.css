@@ -210,11 +210,21 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   min-height: 44px;
   padding: 0 4px 0 12px;
   font-size: 15px;
-  font-weight: 500;
-  color: #C3C3C6;
+}
+.count p { font-weight: 500; color: #C3C3C6; }
+.play { min-height: 44px; font-weight: 600; }
+.play span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  border-radius: 17px;
+  background: #2C2C35;
 }
 .list {
   min-height: 0;

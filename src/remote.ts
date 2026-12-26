@@ -1,7 +1,8 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
-import { changeCommands, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
+import { changeCommands, idOf, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
+import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { readBackup, writeBackup } from './store/backup.ts';
@@ -34,6 +35,8 @@ type RemoteState = {
   sweeping: boolean;
   /** 본체에서 연출이 도는 중이면 몇 번째로 튼 것인지, 아니면 0 */
   showing: number;
+  /** 이어서 재생 중이면 true */
+  playing: boolean;
 };
 
 const GADGETS: Gadget[] = ['body', 'stand'];
@@ -41,7 +44,7 @@ const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
   body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
-  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0,
+  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0, playing: false,
 };
 const listeners = new Set<() => void>();
 
@@ -74,7 +77,7 @@ function follow(gadget: Gadget) {
 
 const motion = new Motion(() => {
   for (const device of Object.values(devices)) device.dropWaiting();
-  update({ sweeping: false, showing: 0 });
+  update({ sweeping: false, showing: 0, playing: false });
 });
 
 const covers = ({ target }: Light, gadget: Gadget) =>
@@ -108,25 +111,27 @@ function paint(gadget: Gadget, color: string) {
 }
 
 /**
- * 돌던 움직임을 멈추고 상태를 바꾼 뒤, 보여야 하는 조명이 달라진 기기에만 달라진 만큼 보낸다.
+ * 상태를 바꾸고, 보여야 하는 조명이 달라진 기기에만 달라진 만큼 보낸다.
+ * mixed는 움직임이 도중에 멈춰 LED가 섞여 있으면 true. 달라지지 않은 기기도 통째로 다시 맞춘다.
  * again은 이미 켜져 있어도 다시 보낼 조명이다.
  */
-function change(next: Partial<RemoteState>, again?: Light) {
+function apply(next: Partial<RemoteState>, mixed: boolean, again?: Light) {
   const shownOn = (gadget: Gadget) => (isLit(gadget) ? lightOf(gadget) : null);
   const before = GADGETS.map(shownOn);
-  // 움직임이 도중에 멈췄으면 LED가 섞여 있어서, 달라지지 않은 기기도 통째로 다시 맞춘다.
-  const stopped = motion.stop();
   update(next);
   GADGETS.forEach((gadget, i) => {
     const light = shownOn(gadget);
     if (light) {
-      const commands = stopped || light === again ? [lightCommand(light)] : changeCommands(before[i], light);
+      const commands = mixed || light === again ? [lightCommand(light)] : changeCommands(before[i], light);
       for (const command of commands) devices[gadget].send(command);
-    } else if (stopped || before[i]) {
+    } else if (mixed || before[i]) {
       paint(gadget, BLACK);
     }
   });
 }
+
+/** 돌던 움직임을 멈추고 상태를 바꾼다. */
+const change = (next: Partial<RemoteState>) => apply(next, motion.stop());
 
 /** light를 켜면 양쪽에 무엇이 남는지. 한쪽에만 켜면 다른 쪽은 켜져 있던 조명 그대로고, 꺼져 있었으면 꺼진 채다. */
 function lightsWith(light: Light) {
@@ -137,6 +142,12 @@ function lightsWith(light: Light) {
 function setPower(on: boolean) {
   update({ on });
   savePower(on);
+}
+
+/** 지금 조명을 켤 기기가 끊겨 있으면 연결한다. 연결되면 sync가 조명을 켠다. */
+function connectForLight() {
+  if (state.body !== 'on') remote.connectAll();
+  else if (state.light?.target === '베이스만' && state.stand !== 'on') void remote.connect('stand');
 }
 
 /** 순서대로 끄거나 켠다. 켤 때는 대표 색으로 켠 뒤 원래 조명을 보낸다. */
@@ -163,9 +174,9 @@ function sweepTo(on: boolean) {
 
 let shows = 0;
 
-/** 본체에서 연출을 처음부터 돌린다. 베이스는 마지막 색으로 바로 켠다. */
+/** 본체에서 연출을 처음부터 돌리는 걸음. 베이스는 마지막 색으로 바로 켠다. */
 function perform(name: ShowName) {
-  motion.play(show(name, {
+  return show(name, {
     start(color) {
       update({ showing: ++shows });
       paint('body', color);
@@ -177,7 +188,18 @@ function perform(name: ShowName) {
     end() {
       if (state.showing) sync('body');
     },
-  }));
+  });
+}
+
+/** 조명을 켜고, 이어서 할 걸음을 준다. 연출에만 걸음이 있다. 자기 밝기가 없는 조명은 지금 밝기로 켠다. */
+function begin(picked: BasicLight | Light, mixed: boolean) {
+  const light: Light = { bright: state.light?.bright ?? FIRST_BRIGHT, target: '함께', ...picked };
+  const next = { ...lightsWith(light), on: true };
+  if (light.kind === '연출') update(next);
+  else apply(next, mixed, light);
+  saveLastLight(state);
+  savePower(true);
+  return light.kind === '연출' ? perform(light.name) : [];
 }
 
 /**
@@ -241,28 +263,38 @@ export const remote = {
     remember({ standPostponed: true });
   },
 
-  /** 조명을 켤 기기가 끊겨 있으면 연결부터 한다. 연결되면 sync가 이 조명을 켠다. */
   turnOn(picked: BasicLight | Light) {
-    const light: Light = { bright: state.light?.bright ?? FIRST_BRIGHT, target: '함께', ...picked };
-    const next = { ...lightsWith(light), on: true };
-    if (light.kind === '연출') {
-      update(next);
-      perform(light.name);
-    } else {
-      change(next, light);
-    }
-    saveLastLight(state);
-    savePower(true);
-    if (state.body !== 'on') remote.connectAll();
-    else if (light.target === '베이스만' && state.stand !== 'on') void remote.connect('stand');
+    motion.play(begin(picked, motion.stop()));
+    connectForLight();
+  },
+
+  /** 목록을 차례로 켠다. 지금 조명이 목록에 있으면 거기서부터, 없으면 맨 위부터. */
+  play(lights: BasicLight[]) {
+    if (lights.length === 0) return;
+    const { light } = state;
+    const first = Math.max(0, lights.findIndex((item) => light && idOf(item) === idOf(light)));
+    let mixed = motion.stop();
+    update({ playing: true });
+    motion.play(playlist([...lights.slice(first), ...lights.slice(0, first)], (next) => {
+      const steps = begin(next, mixed);
+      mixed = false;
+      return steps;
+    }, () => state.playing));
+    connectForLight();
+  },
+
+  /** 이어서 재생을 멈추고, 켜져 있던 조명은 그대로 둔다. 돌던 연출은 마지막 모습까지 마저 보여 준다. */
+  stopPlaying() {
+    if (!state.showing) motion.finish();
+    update({ playing: false });
   },
 
   /** 바꾸지 못한 기기에 지금 상태를 다시 보낸다. */
   reapply() {
     const missed = GADGETS.filter((gadget) => state.unapplied[gadget]);
     update({ unapplied: { body: false, stand: false } });
-    // 켜지거나 꺼지는 도중이면 남은 순서를 건너뛰고 모두 마지막 모습으로 맞춘다.
-    if (motion.stop()) syncAll();
+    // 켜지거나 꺼지는 도중이면 남은 순서를 건너뛰고 모두 마지막 모습으로 맞춘다. 이어서 재생은 멈추지 않는다.
+    if (!state.playing && motion.stop()) syncAll();
     else missed.forEach(sync);
   },
 
@@ -279,8 +311,8 @@ export const remote = {
   /** 지금 조명의 밝기를 1~100으로 바꾼다. */
   setBright(bright: number) {
     if (!state.on || !state.light || state.light.bright === bright) return;
-    // 켜지는 도중이면 남은 순서를 건너뛰고 새 밝기로 바로 켠다.
-    change({ light: { ...state.light, bright } });
+    // 켜지는 도중이면 남은 순서를 건너뛰고 새 밝기로 바로 켠다. 이어서 재생은 멈추지 않는다.
+    apply({ light: { ...state.light, bright } }, !state.playing && motion.stop());
     saveLastLight(state);
   },
 

@@ -235,3 +235,14 @@ test('낮은 화면에서도 고치기 화면의 누르는 곳은 44px 이상이
   await expect(page.getByRole('alertdialog')).toBeVisible();
   await reachable();
 });
+
+test('이어서 재생 중에 고치기를 열면 재생이 멈추고, 나가도 그 조명이 그대로 켜져 있다', async ({ page }) => {
+  await page.clock.install();
+  await openConnected(page);
+  await press(page, '이어서 재생');
+  await openEdit(page, '블루 브리딩');
+  await page.clock.runFor(20_000);
+  await press(page, '뒤로');
+  await expect(title(page)).toHaveText('블루 브리딩');
+  await expect(page.getByRole('button', { name: '이어서 재생' })).toBeVisible();
+});

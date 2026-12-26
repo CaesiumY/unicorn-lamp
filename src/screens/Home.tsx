@@ -1,7 +1,7 @@
 import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
 import type { Link } from '../device/device.ts';
-import { BASIC_LIGHTS, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
+import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
@@ -14,6 +14,7 @@ type Props = {
   on: boolean;
   sweeping: boolean;
   showing: number;
+  playing: boolean;
   saved: SavedLight[];
   body: Link;
   stand: Link;
@@ -44,7 +45,7 @@ const STAND_STATUS: Record<Link, string> = {
   lost: '본체 연결됨',
 };
 
-export function Home({ light, on, sweeping, showing, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
+export function Home({ light, on, sweeping, showing, playing, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   const unlinked = body === 'on' ? null : UNLINKED[body];
   const standMissing = !unlinked && standWanted;
@@ -86,7 +87,12 @@ export function Home({ light, on, sweeping, showing, saved, body, stand, standWa
         </Tabs.List>
         {lists.map(([name, lights]) => (
           <Tabs.Panel key={name} value={name} className="panel">
-            {lights.length > 0 && <p className="count">{lights.length}개</p>}
+            {(lights.length > 0 || playing) && (
+              <div className="count">
+                <p>{lights.length}개</p>
+                <PlayButton lights={lights} playing={playing} />
+              </div>
+            )}
             <div className="list">
               {lights.map((item) => <LightRow key={idOf(item)} light={item} on={!unlinked && on && light !== null && idOf(item) === idOf(light)} />)}
               {name === MINE && (
@@ -116,8 +122,18 @@ function Alert({ text, action, onAct }: { text: string; action: string; onAct: (
   );
 }
 
-/** 기본 조명은 이름이 겹치지 않고, 내 조명은 이름이 겹칠 수 있다. */
-const idOf = (light: BasicLight | Light) => ('id' in light && light.id) || light.name;
+function PlayButton({ lights, playing }: { lights: BasicLight[]; playing: boolean }) {
+  return (
+    <Button className="play" onClick={() => (playing ? remote.stopPlaying() : remote.play(lights))}>
+      <span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+          <path d={playing ? 'M2.5 2.5h7v7h-7z' : 'M3 1.8v8.4L10 6z'} />
+        </svg>
+        {playing ? '멈추기' : '이어서 재생'}
+      </span>
+    </Button>
+  );
+}
 
 function LightRow({ light, on }: { light: BasicLight; on: boolean }) {
   return (

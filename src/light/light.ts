@@ -81,6 +81,9 @@ export type Light = BasicLight & {
 export type MadeLight = Exclude<Light, { kind: '연출' }>;
 export type SavedLight = MadeLight & { id: string };
 
+/** 기본 조명은 이름이 겹치지 않고, 내 조명은 이름이 겹칠 수 있다. */
+export const idOf = (light: BasicLight | Light) => ('id' in light && light.id) || light.name;
+
 // 실물에서 확인한 속도와 방향.
 const PACE = { speed: 88, direction: 0 } as const;
 

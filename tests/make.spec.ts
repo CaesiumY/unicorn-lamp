@@ -25,13 +25,13 @@ test('만든 조명을 저장하면 내 조명에 생기고 다시 열어도 남
 
   const mine = page.getByRole('tabpanel', { name: '내 조명' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 스택');
-  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '고치기', '조명 만들기']);
+  await expect(mine.locator('.light')).toHaveText(['레드 스택', '조명 만들기']);
   await expect(mine.getByText('1개')).toBeVisible();
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['레드 스택']);
 
   await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 스택');
-  await expect(mine.getByRole('button')).toHaveText(['레드 스택', '고치기', '조명 만들기']);
+  await expect(mine.locator('.light')).toHaveText(['레드 스택', '조명 만들기']);
 });
 
 const BLUE_BREATHING = '55 AA 02 0B 01 02 5B 2B FF 00 00 00 50 58 00 00 00';
@@ -239,7 +239,7 @@ test('저장된 값이 깨져 있어도 앱이 열리고, 읽을 수 있는 조�
   await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('조명을 골라 주세요');
   await page.getByRole('tab', { name: '내 조명' }).click();
-  await expect(page.getByRole('tabpanel').getByRole('button')).toHaveText(['블루 브리딩', '조명 만들기']);
+  await expect(page.getByRole('tabpanel').locator('.light')).toHaveText(['블루 브리딩', '조명 만들기']);
 });
 
 test('낮은 화면에서도 저장 버튼이 잘리지 않고 누르는 곳은 44px 이상이다', async ({ page }) => {

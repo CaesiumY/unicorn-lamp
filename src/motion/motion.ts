@@ -38,9 +38,14 @@ export class Motion {
   /** 돌던 움직임이 있어서 멈췄으면 true. */
   stop() {
     if (this.#timer === null) return false;
-    clearTimeout(this.#timer);
-    this.#timer = null;
+    this.finish();
     this.#onStop();
     return true;
+  }
+
+  /** 다음 걸음만 하지 않는다. 밀려 있는 명령은 그대로 나간다. */
+  finish() {
+    if (this.#timer !== null) clearTimeout(this.#timer);
+    this.#timer = null;
   }
 }
