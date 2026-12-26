@@ -471,3 +471,13 @@ test.describe('첫 버전의 기록에서 이름으로 찾은 기기는', () => 
     await expect(row(page, 1)).toHaveText('연결됨');
   });
 });
+
+test('연결된 기기가 없을 때 처음 보는 기기를 골라 실패해도 알린다', async ({ page, stand }) => {
+  await openConnected(page);
+  await page.goto('/');
+  await stand.set({ refusals: 1 });
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await expect(page.getByText('연결하지 못했어요')).toBeVisible();
+  await expect(title(page)).toHaveText('기기를 연결해 주세요');
+});
