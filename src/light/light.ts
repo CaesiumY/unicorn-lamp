@@ -1,31 +1,101 @@
 import type { Command } from '../device/queue.ts';
 
-const EFFECTS = { 솔리드: 1, 브리딩: 2, 플로우: 5 };
+const EFFECTS = { 솔리드: 1, 브리딩: 2, 스트로브: 3, 코멧: 4, 플로우: 5, 스택: 6, 마퀴: 7, 체이스: 8, 커튼: 9 };
 
-export type Effect = keyof typeof EFFECTS;
+/** 라이즈는 본체에 들어 있는 "점점 켜지는" 조명이고, 아래 네 색에만 있다. */
+export type Effect = keyof typeof EFFECTS | '라이즈';
 
-export type Light = {
-  name: string;
+const COLORS = {
+  화이트: '#FFFFFF', '웜 화이트': '#FFD9A8', 레드: '#FF2338', 오렌지: '#FF7A1A', 옐로: '#FFD02B',
+  라임: '#9BEB34', 그린: '#2BD964', 민트: '#2EE6A6', 시안: '#25C4F5', 블루: '#2B5BFF',
+  바이올렛: '#A44BFF', 마젠타: '#F03BE0', 핑크: '#FF6FA8',
+};
+
+const RISES: Record<string, number> = {
+  [COLORS.레드]: 201, [COLORS.그린]: 202, [COLORS.블루]: 204, [COLORS.옐로]: 205,
+};
+
+const ALL = ['#FF2338', '#FFB300', '#2BD964', '#19C8F0', '#2B5BFF', '#B13BFF'];
+const RGB = ['#FF2338', '#2BD964', '#2B5BFF'];
+const VIOLET = ['#A44BFF', '#2B5BFF', '#FF6FA8'];
+const GOLD = ['#FFD02B', '#25C4F5', '#A44BFF'];
+
+/** 본체에 들어 있는 여러 색 조명의 번호와 화면에 보일 색. 6번은 매우 빠르게 깜빡여서 넣지 않는다. */
+export const MIXES = {
+  1: { name: '레인보우 페이드', colors: ALL },
+  2: { name: '레인보우 시머', colors: ALL },
+  3: { name: '레인보우 스트로브', colors: ALL },
+  4: { name: '레인보우 점프', colors: ALL },
+  5: { name: '레인보우 스파클', colors: ALL },
+  7: { name: '트라이컬러 체이스', colors: RGB },
+  8: { name: '트라이컬러 퍼플', colors: VIOLET },
+  9: { name: '트라이컬러 옐로', colors: GOLD },
+  10: { name: '트라이컬러 페이드', colors: RGB },
+  11: { name: '트라이컬러 크로스', colors: VIOLET },
+  12: { name: '트라이컬러 스트로브', colors: RGB },
+  13: { name: '트라이컬러 플래시', colors: VIOLET },
+  14: { name: '트라이컬러 레드', colors: RGB },
+  15: { name: '트라이컬러 시안', colors: GOLD },
+  203: { name: '투톤', colors: ['#FF2338', '#2BD964'] },
+  206: { name: '일렉트로', colors: ALL },
+};
+
+export type Mix = keyof typeof MIXES;
+
+type Common = { name: string; speed: number; direction: 0 | 1 };
+type OneColor = Common & {
+  kind: '한 가지 색';
   /** 화면에 보이는 색, #RRGGBB */
   color: string;
   effect: Effect;
-  bright: number;
-  speed: number;
-  direction: 0 | 1;
 };
+type ManyColors = Common & { kind: '여러 색'; mix: Mix };
+
+/** 자기 밝기가 없어서, 켜면 지금 밝기를 이어받는다. */
+export type BasicLight = OneColor | ManyColors;
+export type Light = BasicLight & { bright: number };
 
 // 실물에서 확인한 속도와 방향.
-const basic = (name: string, color: string, effect: Effect): Light =>
-  ({ name, color, effect, bright: 80, speed: 88, direction: 0 });
+const PACE = { speed: 88, direction: 0 } as const;
 
-/** 기본 조명 */
-export const BASIC_LIGHTS = [
-  basic('블루 브리딩', '#2B5BFF', '브리딩'),
-  basic('화이트 솔리드', '#FFFFFF', '솔리드'),
-  basic('레드 플로우', '#FF2338', '플로우'),
-];
+const one = (color: keyof typeof COLORS, effect: Effect): BasicLight => ({
+  name: effect === '라이즈' ? color : `${color} ${effect}`,
+  kind: '한 가지 색', color: COLORS[color], effect, ...PACE,
+});
 
-export function lightCommand({ color, effect, bright, speed, direction }: Light): Command {
+export const BASIC_LIGHTS: Record<BasicLight['kind'], BasicLight[]> = {
+  '한 가지 색': [
+    one('블루', '브리딩'), one('화이트', '솔리드'), one('레드', '플로우'), one('그린', '브리딩'),
+    one('시안', '스택'), one('바이올렛', '코멧'),
+    one('레드', '라이즈'), one('그린', '라이즈'), one('블루', '라이즈'), one('옐로', '라이즈'),
+    one('레드', '브리딩'), one('웜 화이트', '솔리드'), one('핑크', '커튼'), one('오렌지', '마퀴'),
+    one('민트', '체이스'), one('블루', '스트로브'),
+  ],
+  '여러 색': Object.entries(MIXES).map(([mix, { name }]) =>
+    ({ name, kind: '여러 색', mix: Number(mix) as Mix, ...PACE })),
+};
+
+/** 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 정도는 실물을 보며 고친다. */
+const YELLOW_GREEN = 0.75;
+
+function grb(color: string) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
-  return [0x55, 0xaa, 0x02, 0x0b, 0x01, EFFECTS[effect], g, r, b, 0, 0, 0, bright, speed, direction, 0, 0];
+  const yellowish = r >= g && g > b;
+  return [yellowish ? Math.round(b + (g - b) * YELLOW_GREEN) : g, r, b];
 }
+
+function lookBytes(light: Light) {
+  if (light.kind === '한 가지 색') {
+    const { color, effect } = light;
+    return [1, effect === '라이즈' ? RISES[color] ?? EFFECTS.솔리드 : EFFECTS[effect], ...grb(color)];
+  }
+  // 투톤과 일렉트로는 여러 색이지만 명령은 한 가지 색 쪽에 있다.
+  if (light.mix > 200) return [1, light.mix, ...grb(MIXES[light.mix].colors[0])];
+  return [3, light.mix, 0, 0, 0];
+}
+
+export function lightCommand(light: Light): Command {
+  return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
+}
+
+export const brightCommand = (bright: number): Command => [0x55, 0xaa, 0x03, 0x01, bright, 0, 0];

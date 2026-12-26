@@ -28,7 +28,7 @@ test('조명을 누르면 본체가 그 명령을 받고 이름과 켜짐이 보
     ['레드 플로우', RED_FLOW, '#FF2338'],
   ]) {
     await body.forget();
-    await page.getByRole('button', { name }).click();
+    await page.getByRole('button', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     await expect(page.getByText('밝기 80%')).toBeVisible();
     await expect(page.getByRole('button', { pressed: true })).toHaveText([name]);
@@ -43,7 +43,7 @@ test('같은 종류의 명령이 밀리면 마지막 것만, 20ms 이상 띄워 
   await page.clock.pauseAt(60_000);
   await body.forget();
 
-  for (const name of ['블루 브리딩', '화이트 솔리드', '레드 플로우']) await page.getByRole('button', { name }).click();
+  for (const name of ['블루 브리딩', '화이트 솔리드', '레드 플로우']) await page.getByRole('button', { name, exact: true }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 플로우');
   expect(await body.commands()).toEqual([BLUE_BREATHING]);
 
@@ -59,7 +59,7 @@ test('본체가 답하지 않아도 다음 조명을 켤 수 있다', async ({ p
   await openConnected(page);
   await body.set({ replies: false });
   await page.getByRole('button', { name: '블루 브리딩' }).click();
-  await page.getByRole('button', { name: '화이트 솔리드' }).click();
+  await page.getByRole('button', { name: '화이트 솔리드', exact: true }).click();
   await expect.poll(async () => (await body.commands()).at(-1)).toBe(WHITE_SOLID);
 });
 

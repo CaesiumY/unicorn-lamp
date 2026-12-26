@@ -30,6 +30,28 @@ for (const [slow, quick] of [['본체', '베이스'], ['베이스', '본체']] a
   });
 }
 
+test('밝기를 바꾸면 본체와 베이스가 함께 바뀐다', async ({ page, body, stand }) => {
+  await openBothConnected(page);
+  await page.getByRole('button', { name: '레드 플로우' }).click();
+  await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
+  await expect(page.getByText('밝기 79%')).toBeVisible();
+  for (const gadget of [body, stand]) {
+    await expect.poll(() => gadget.commands()).toEqual([HELLO, RED_FLOW, '55 AA 03 01 4F 00 00']);
+  }
+});
+
+test('다시 열어 연결하면 본체와 베이스에 마지막 조명과 밝기가 켜진다', async ({ page, body, stand }) => {
+  await openConnected(page);
+  await page.getByRole('button', { name: '레드 플로우' }).click();
+  await page.getByRole('slider', { name: '밝기' }).press('ArrowLeft');
+  await expect(page.getByText('밝기 79%')).toBeVisible();
+
+  await openBothConnected(page);
+  for (const gadget of [body, stand]) {
+    await expect.poll(() => gadget.commands()).toEqual([HELLO, RED_FLOW.replace(' 50 58 ', ' 4F 58 ')]);
+  }
+});
+
 test.describe('베이스 전원이 꺼져 있으면', () => {
   test.use({ fake: { gadgets: { 베이스: { powered: false } } } });
   test('본체가 대신 연결되지 않고, 다시 누르거나 미룰 수 있다', async ({ page, body }) => {
