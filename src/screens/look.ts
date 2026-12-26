@@ -75,6 +75,15 @@ function manyColors(mix: Mix): Look {
   };
 }
 
+/** 기본 조명의 속도 88을 1배로 보고, 가장 느리면 약 3배로 늘린다. 실물의 빠르기를 재서 맞춘 것은 아니다. */
+function paced(move: string, { speed, direction }: BasicLight) {
+  const slower = 1 + (88 - speed) / 44;
+  const timed = move.replace(/([\d.]+)s/, (_, seconds) => `${(seconds * slower).toFixed(2)}s`);
+  return direction ? `${timed} reverse` : timed;
+}
+
 /** 조명이 화면에서 어떻게 보이는지. 움직임의 이름은 app.css에 있다. */
-export const lookOf = (light: BasicLight): Look =>
-  light.kind === '한 가지 색' ? oneColor(light.color, light.effect) : manyColors(light.mix);
+export function lookOf(light: BasicLight): Look {
+  const look = light.kind === '한 가지 색' ? oneColor(light.color, light.effect) : manyColors(light.mix);
+  return { ...look, move: look.move && paced(look.move, light) };
+}

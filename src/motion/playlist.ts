@@ -11,7 +11,14 @@ const EFFECT_MS: Record<Effect, number> = {
 };
 const MIX_MS = 8000;
 
-const dwellOf = (light: BasicLight) => (light.kind === '한 가지 색' ? EFFECT_MS[light.effect] : MIX_MS);
+/** 위의 시간은 기본 조명의 속도 88일 때다. 가장 느린 1에서 약 4.6배로 늘어난다고 본다. */
+const slowness = (speed: number) => Math.max(1, (1.8 - speed * 0.016) / (1.8 - 88 * 0.016));
+
+function dwellOf(light: BasicLight) {
+  if (light.kind === '여러 색') return MIX_MS * slowness(light.speed);
+  const ms = EFFECT_MS[light.effect];
+  return light.effect === '솔리드' ? ms : ms * slowness(light.speed);
+}
 
 /** 조명을 차례로 켜고, 끝까지 가면 처음으로 돌아가 끝없이 돈다. lights가 비어 있으면 안 된다. */
 export function* playlist<T extends BasicLight>(lights: T[], show: (light: T) => void): Generator<Step> {

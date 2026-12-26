@@ -1,16 +1,27 @@
 import { Button } from '@base-ui/react/button';
 import { Tabs } from '@base-ui/react/tabs';
-import { BASIC_LIGHTS, type BasicLight, type Light } from '../light/light.ts';
+import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { openScreen } from './navigation.ts';
 
-const LISTS = Object.entries(BASIC_LIGHTS);
+const MINE = '내 조명';
 
-type Props = { light: Light | null; on: boolean; sweeping: boolean; playing: boolean; standOn: boolean };
+type Props = {
+  light: Light | null;
+  on: boolean;
+  sweeping: boolean;
+  playing: boolean;
+  saved: SavedLight[];
+  standOn: boolean;
+  /** 보고 있는 목록. 아직 고르지 않았으면 null */
+  list: string | null;
+  onList: (list: string) => void;
+};
 
-export function Home({ light, on, sweeping, playing, standOn }: Props) {
+export function Home({ light, on, sweeping, playing, saved, standOn, list, onList }: Props) {
+  const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   return (
     <main className="screen">
       <div className="top">
@@ -34,19 +45,31 @@ export function Home({ light, on, sweeping, playing, standOn }: Props) {
           </Button>
         )}
       </div>
-      <LightWindow light={light} on={on} sweeping={sweeping} />
-      <Tabs.Root className="lights" defaultValue={light?.kind ?? LISTS[0][0]}>
+      <LightWindow light={light} on={on} sweeping={sweeping} onBright={remote.setBright} />
+      <Tabs.Root className="lights" value={list ?? (light?.id ? MINE : light?.kind ?? lists[0][0])} onValueChange={onList}>
         <Tabs.List className="tabs" aria-label="조명 목록">
-          {LISTS.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
+          {lists.map(([name]) => <Tabs.Tab key={name} value={name}>{name}</Tabs.Tab>)}
         </Tabs.List>
-        {LISTS.map(([name, lights]) => (
+        {lists.map(([name, lights]) => (
           <Tabs.Panel key={name} value={name} className="panel">
-            <div className="count">
-              <p>{lights.length}개</p>
-              <PlayButton lights={lights} playing={playing} />
-            </div>
+            {(lights.length > 0 || playing) && (
+              <div className="count">
+                <p>{lights.length}개</p>
+                <PlayButton lights={lights} playing={playing} />
+              </div>
+            )}
             <div className="list">
-              {lights.map((item) => <LightRow key={item.name} light={item} on={on && item.name === light?.name} />)}
+              {lights.map((item) => <LightRow key={idOf(item)} light={item} on={on && light !== null && idOf(item) === idOf(light)} />)}
+              {name === MINE && (
+                <Button className="light add" onClick={() => openScreen('make')}>
+                  <span className="dot">
+                    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                      <path d="M7 1.5v11M1.5 7h11" />
+                    </svg>
+                  </span>
+                  조명 만들기
+                </Button>
+              )}
             </div>
           </Tabs.Panel>
         ))}

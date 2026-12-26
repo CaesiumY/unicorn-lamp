@@ -184,3 +184,55 @@ test('재생 중에 끊겨도 재생은 이어지고, 다시 연결한 기기는
   expect((await nextLight(page)).name).toBe('레드 플로우');
   expect(errors).toEqual([]);
 });
+
+const PACE = { speed: 88, direction: 0, bright: 60, target: '함께' };
+const MINE = [
+  { ...PACE, id: 'a', name: '자기 전', kind: '한 가지 색', color: '#FFFFFF', effect: '브리딩', speed: 1 },
+  { ...PACE, id: 'b', name: '자기 전', kind: '한 가지 색', color: '#FF2338', effect: '솔리드', target: '본체만' },
+  { ...PACE, id: 'c', name: '영화', kind: '한 가지 색', color: '#2B5BFF', effect: '솔리드' },
+];
+
+async function openMine(page: Page) {
+  await page.addInitScript((lights) => localStorage.setItem('saved-lights', JSON.stringify(lights)), MINE);
+  await open(page, openBothConnected);
+  await openList(page, '내 조명');
+}
+
+test('내 조명도 저장한 밝기와 켤 곳대로 차례로 켜고, 이름이 같아도 누른 조명부터 시작한다', async ({ page, body, stand }) => {
+  await openMine(page);
+  await page.getByRole('button', { name: '영화' }).click();
+  await page.clock.runFor(500);
+  await page.getByRole('button', { name: '자기 전' }).nth(1).click();
+  await press(page, '이어서 재생');
+  await page.clock.runFor(500);
+  expect(await body.state()).toMatchObject({ leds: RED, bright: 60 });
+  expect(await stand.leds()).toEqual(Array(17).fill('#2B5BFF'));
+  expect((await nextLight(page)).name).toBe('영화');
+});
+
+test('느리게 만든 조명은 그만큼 오래 켜 둔다', async ({ page, body }) => {
+  await openMine(page);
+  await press(page, '이어서 재생');
+  await page.clock.runFor(10_000);
+  expect(await body.leds()).toEqual(WHITE);
+  await page.clock.runFor(10_000);
+  expect(await body.leds()).toEqual(RED);
+});
+
+test('꺼지는 도중에 재생하면 첫 조명이 가지 않는 기기도 섞인 채로 남지 않는다', async ({ page, stand }) => {
+  await openMine(page);
+  await page.getByRole('button', { name: '자기 전' }).nth(1).click();
+  await press(page, '끄기');
+  await page.clock.runFor(1000);
+  await press(page, '이어서 재생');
+  await page.clock.runFor(500);
+  expect(await stand.leds()).toEqual(Array(17).fill('#000000'));
+});
+
+test('재생 중에 빈 내 조명을 보아도 멈출 수 있다', async ({ page }) => {
+  await open(page);
+  await press(page, '이어서 재생');
+  await openList(page, '내 조명');
+  await press(page, '멈추기');
+  await expect(page.getByRole('tabpanel').getByRole('button')).toHaveText(['조명 만들기']);
+});
