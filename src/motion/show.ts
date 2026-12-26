@@ -1,5 +1,4 @@
-import { BLACK } from '../light/leds.ts';
-import { SHOWS, type ShowName } from '../light/light.ts';
+import { BLACK, SHOWS, type ShowName } from '../light/light.ts';
 import type { Step } from './motion.ts';
 
 type Change = { at: number; leds: number[]; color: string };

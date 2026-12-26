@@ -78,6 +78,23 @@ test('고르는 동안 본체가 바로 따라 바뀌고, 속도와 방향과 �
   await follows('55 AA 02 0B 03 01 00 00 00 00 00 00 4F 1E 01 00 00');
 });
 
+test('검은색을 직접 골라도 머리까지 검고, 저장해 다시 켜도 그렇다', async ({ page, body }) => {
+  const black = Array(17).fill('#000000');
+  await openConnected(page);
+  await openMake(page);
+  await press(page, '레드');
+  await expect.poll(() => body.leds()).toEqual(Array(17).fill('#FF2338'));
+  await page.getByLabel('직접 고르기').fill('#000000');
+  await expect.poll(() => body.leds()).toEqual(black);
+  await press(page, '저장');
+  await page.getByRole('tab', { name: '한 가지 색' }).click();
+  await press(page, '레드 플로우');
+  await expect.poll(() => body.leds()).toEqual(Array(17).fill('#FF2338'));
+  await page.getByRole('tab', { name: '내 조명' }).click();
+  await press(page, '내 색 브리딩');
+  await expect.poll(() => body.leds()).toEqual(black);
+});
+
 test('솔리드에서는 속도와 방향이 보이지 않는다', async ({ page }) => {
   await openConnected(page);
   await openMake(page);

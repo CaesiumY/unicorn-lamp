@@ -1,6 +1,7 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
-import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
-import { changeCommands, FIRST_BRIGHT, idOf, lightCommand, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
+import type { Command } from './device/queue.ts';
+import { ledCommand, mainColor } from './light/leds.ts';
+import { BLACK, changeCommands, FIRST_BRIGHT, idOf, lightCommands, paintCommands, type BasicLight, type Light, type MadeLight, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { playlist } from './motion/playlist.ts';
 import { show } from './motion/show.ts';
@@ -110,13 +111,17 @@ function lightOf(gadget: Gadget) {
 /** 꺼 둔 채 조명을 만들면, 그 조명이 갈 기기만 잠시 켜진다. */
 const isLit = (gadget: Gadget) => state.on || isPreviewing(gadget);
 
+function sendTo(gadget: Gadget, commands: Command[]) {
+  for (const command of commands) devices[gadget].send(command);
+}
+
 /** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
 function sync(gadget: Gadget) {
   // 남은 순서가 마지막 모습을 덮지 않게 한다.
   if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
   if (!isLit(gadget)) paint(gadget, BLACK);
-  else if (light) devices[gadget].send(lightCommand(light));
+  else if (light) sendTo(gadget, lightCommands(light));
 }
 
 /** 그 기기에 지금 보여야 하는 조명. 꺼져 있어야 하면 null */
@@ -126,7 +131,7 @@ const syncAll = () => GADGETS.forEach(sync);
 
 function paint(gadget: Gadget, color: string) {
   const bright = lightOf(gadget)?.bright ?? FIRST_BRIGHT;
-  for (const command of paintCommands(color, bright)) devices[gadget].send(command);
+  sendTo(gadget, paintCommands(color, bright));
 }
 
 /**
@@ -140,8 +145,8 @@ function apply(next: Partial<RemoteState>, mixed: boolean, again?: Light) {
   GADGETS.forEach((gadget, i) => {
     const light = shownOn(gadget);
     if (light) {
-      const commands = mixed || (again && covers(again, gadget)) ? [lightCommand(light)] : changeCommands(before[i], light);
-      for (const command of commands) devices[gadget].send(command);
+      const commands = mixed || (again && covers(again, gadget)) ? lightCommands(light) : changeCommands(before[i], light);
+      sendTo(gadget, commands);
     } else if (mixed || before[i]) {
       paint(gadget, BLACK);
     }
@@ -209,7 +214,7 @@ function setDim(level: number) {
   dim = level;
   GADGETS.forEach((gadget, i) => {
     const light = shownOn(gadget);
-    if (light) for (const command of changeCommands(before[i], light)) devices[gadget].send(command);
+    if (light) sendTo(gadget, changeCommands(before[i], light));
   });
 }
 

@@ -127,6 +127,23 @@ export function grb(color: string) {
   return [yellowish ? Math.round(b + (g - b) * YELLOW_GREEN) : g, r, b];
 }
 
+const COUNT = 17;
+const SOLID = 1;
+// 멈춘 색이라 속도는 상관없지만, 실물에서 확인한 값을 그대로 쓴다.
+const SPEED = 100;
+
+export const BLACK = '#000000';
+
+/**
+ * LED 17개를 한꺼번에 한 색으로 칠한다. 앞의 두 명령은 LED를 따로 바꾸는 상태를 연다.
+ * 조명 명령(02)을 보내면 그 상태가 닫혀서, ledCommand를 쓰기 전에 다시 보내야 한다.
+ */
+export const paintCommands = (color: string, bright: number): Command[] => [
+  [0x55, 0xaa, 0x09, 0x01, 0, 0, 0],
+  [0x55, 0xaa, 0x0a, 0x01, 1, 0, 0],
+  [0x55, 0xaa, 0x08, 0x37, ...Array(COUNT).fill(grb(color)).flat(), SOLID, bright, SPEED, 1, 0, 0],
+];
+
 function lookBytes(light: Light) {
   if (light.kind === '한 가지 색') {
     const { color, effect } = light;
@@ -137,14 +154,16 @@ function lookBytes(light: Light) {
   return [3, light.mix, 0, 0, 0];
 }
 
-/** 연출이면 마지막 모습을 켜는 명령이다. */
-export function lightCommand(light: Light): Command {
-  return [0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0];
+/** 조명 하나를 통째로 켜는 명령들. 연출이면 마지막 모습을 켠다. */
+export function lightCommands(light: Light): Command[] {
+  // 검은색 조명 명령으로는 머리가 꺼지지 않는다.
+  if (light.kind === '한 가지 색' && light.color === BLACK) return paintCommands(BLACK, light.bright);
+  return [[0x55, 0xaa, 0x02, 0x0b, ...lookBytes(light), 0, 0, 0, light.bright, light.speed, light.direction, 0, 0]];
 }
 
 /** 앞 조명에서 다음 조명으로 바꾸는 명령. 밝기, 속도, 방향만 다르면 그것만 보내 움직임이 처음으로 돌아가지 않게 한다. */
 export function changeCommands(from: Light | null, to: Light): Command[] {
-  if (!from || String(lookBytes(from)) !== String(lookBytes(to))) return [lightCommand(to)];
+  if (!from || String(lookBytes(from)) !== String(lookBytes(to))) return lightCommands(to);
   return ([[0x03, 'bright'], [0x04, 'speed'], [0x05, 'direction']] as const)
     .filter(([, key]) => from[key] !== to[key])
     .map(([kind, key]) => [0x55, 0xaa, kind, 0x01, to[key], 0, 0]);
