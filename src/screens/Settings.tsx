@@ -1,5 +1,6 @@
 import { Button } from '@base-ui/react/button';
 import type { Link } from '../device/device.ts';
+import { Backup } from './Backup.tsx';
 import { remote, type Gadget } from '../remote.ts';
 import { goBack } from './navigation.ts';
 
@@ -44,6 +45,7 @@ export function Settings({ links, failed }: { links: Record<Gadget, Link>; faile
           );
         })}
       </section>
+      <Backup />
     </main>
   );
 }
