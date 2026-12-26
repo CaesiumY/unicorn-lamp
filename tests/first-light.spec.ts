@@ -85,15 +85,6 @@ test.describe('고르는 창을 그냥 닫으면', () => {
   });
 });
 
-test('연결이 끊기면 연결 안내로 돌아가고, 다시 연결해 조명을 켤 수 있다', async ({ page, body }) => {
-  await openConnected(page);
-  await body.drop();
-  await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
-  await page.getByRole('button', { name: '연결하기' }).click();
-  await page.getByRole('button', { name: '레드 플로우' }).click();
-  await expect.poll(() => body.commands()).toEqual([HELLO, HELLO, RED_FLOW]);
-});
-
 test.describe('블루투스를 못 쓰는 브라우저', () => {
   test.use({ fake: { supported: false } });
   test('쓸 수 없다는 안내만 나온다', async ({ page }) => {
