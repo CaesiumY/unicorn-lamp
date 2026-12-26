@@ -5,6 +5,8 @@ export type GadgetSwitches = {
   powered: boolean;
   /** false면 명령은 받지만 답하지 않는다. */
   replies: boolean;
+  /** true면 명령을 받지만 보내기가 끝나지 않는다. */
+  stalls: boolean;
   /** 앞으로 이 횟수만큼 연결을 거부한다. */
   refusals: number;
 };
@@ -86,6 +88,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
         ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
         : new Uint8Array(data);
       this.gadget.receive([...bytes]);
+      if (this.gadget.switches.stalls) await new Promise(() => {});
     }
   }
 
@@ -212,7 +215,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   }
 
   const make = (key: GadgetName, name: string) =>
-    new Gadget(name, { powered: true, replies: true, refusals: 0, ...options.gadgets[key] });
+    new Gadget(name, { powered: true, replies: true, stalls: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
     본체: make('본체', '632-221bedd30f4f8'),
     베이스: make('베이스', '632-2214e0e594727'),

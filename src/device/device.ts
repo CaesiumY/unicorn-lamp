@@ -6,6 +6,7 @@ const NOTIFY = 0xa953;
 const HELLO: Command = [0x55, 0xaa, 0x01, 0x01, 0, 0, 0];
 
 export const BODY_NAME = '632-221bedd30f4f8';
+export const STAND_NAME = '632-2214e0e594727';
 
 export const canUseBluetooth = () => Boolean(navigator.bluetooth);
 
@@ -14,9 +15,12 @@ export type Link = 'off' | 'connecting' | 'on';
 /** 본체나 베이스 한 대의 연결과 명령 줄. */
 export class Device {
   link: Link = 'off';
+  /** 설정에서 직접 끊었으면 true. 저절로 다시 연결하지 않는다. */
+  closedByUser = false;
   #name: string;
   #onChange: () => void;
   #queue: CommandQueue | null = null;
+  #gatt: BluetoothRemoteGATTServer | null = null;
 
   constructor(name: string, onChange: () => void) {
     this.#name = name;
@@ -40,6 +44,12 @@ export class Device {
     }
   }
 
+  /** 사용자가 직접 끊는다. */
+  disconnect() {
+    this.closedByUser = true;
+    this.#gatt?.disconnect();
+  }
+
   /** 연결되어 있지 않으면 버린다. */
   send(command: Command) {
     this.#queue?.push(command);
@@ -55,6 +65,8 @@ export class Device {
       const writer = await service.getCharacteristic(WRITE);
       this.#queue = new CommandQueue((command) => writer.writeValueWithoutResponse(new Uint8Array(command)));
       this.#queue.push(HELLO);
+      this.#gatt = gatt;
+      this.closedByUser = false;
       this.#setLink('on');
     } catch (error) {
       gatt.disconnect();

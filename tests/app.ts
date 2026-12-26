@@ -69,9 +69,19 @@ export const test = base.extend<Fixtures>({
   stand: async ({ page }, use) => use(new GadgetHandle(page, '베이스')),
 });
 
-/** 앱을 열고 본체를 연결해 첫 화면까지 간다. */
+/** 앱을 열고 본체를 연결한 뒤, 베이스는 미루고 첫 화면까지 간다. */
 export async function openConnected(page: Page) {
   await page.goto('/');
   await page.getByRole('button', { name: '연결하기' }).click();
+  await page.getByRole('button', { name: '나중에' }).click();
   await expect(page.getByRole('status')).toHaveText('본체 연결됨');
+}
+
+/** 앱을 열고 본체와 베이스를 차례로 연결해 첫 화면까지 간다. */
+export async function openBothConnected(page: Page) {
+  await page.goto('/');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('heading')).toHaveText('베이스도 연결할까요?');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
 }
