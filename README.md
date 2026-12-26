@@ -90,6 +90,8 @@ npm run typecheck
 - [GLOSSARY.md](GLOSSARY.md): 본체, 베이스, 조명, 연출 같은 용어
 - [docs/planning/decisions.md](docs/planning/decisions.md): 이렇게 만든 이유와 실물 시험 결과
 - [docs/planning/existing-apps.md](docs/planning/existing-apps.md): 먼저 나온 두 앱의 기능과 블루투스 명령
+- [docs/device-protocol.md](docs/device-protocol.md): 본체와 베이스로 명령을 보낼 때 지킬 규칙
+- [CODING_STANDARDS.md](CODING_STANDARDS.md): 변경을 리뷰할 때 확인하는 것
 
 ## 도움받은 것
 
