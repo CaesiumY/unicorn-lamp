@@ -363,8 +363,8 @@ export const remote = {
       update({ body: state.stand, stand: state.body, unapplied: { body: state.unapplied.stand, stand: state.unapplied.body } });
     }
     const gadget = yes ? 'body' : 'stand';
-    // 켤 조명이 아직 없으면 확인하느라 켠 빨간 불만 끈다.
-    if (!state.light) paint(gadget, BLACK);
+    // 이 기기에 켤 조명이 없으면 sync가 아무것도 보내지 않으므로, 확인하느라 켠 빨간 불을 여기서 끈다.
+    if (!lightOf(gadget)) paint(gadget, BLACK);
     settleIn(gadget);
   },
 

@@ -52,6 +52,26 @@ test.describe('베이스를 먼저 고르면', () => {
   });
 });
 
+for (const [target, picks, answer, checked] of [
+  ['본체만', '베이스', '아니요', 'stand'],
+  ['베이스만', '본체', '네', 'body'],
+] as const) {
+  test.describe(`마지막 조명이 "${target}"이면`, () => {
+    test.use({ fake: { picks } });
+    test(`${picks}에 확인하느라 켠 불을 끈다`, async ({ page, body, stand }) => {
+      await page.addInitScript((target) => localStorage.setItem('last-light', JSON.stringify({
+        name: '레드 플로우', kind: '한 가지 색', color: '#FF2338', effect: '플로우', speed: 88, direction: 0, bright: 80, target,
+      })), target);
+      const gadget = { body, stand }[checked];
+      await page.goto('/');
+      await press(page, '연결하기');
+      await expect.poll(() => gadget.leds()).toEqual(RED);
+      await press(page, answer);
+      await expect.poll(() => gadget.leds()).toEqual(BLACK);
+    });
+  });
+}
+
 test('답하기 전에 앱을 다시 열면 처음부터 묻는다', async ({ page }) => {
   await page.goto('/');
   await press(page, '연결하기');
