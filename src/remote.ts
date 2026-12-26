@@ -1,12 +1,12 @@
 import { BODY_NAME, Device, STAND_NAME, type Link } from './device/device.ts';
-import type { Command } from './device/queue.ts';
-import { brightCommand, lightCommand, type BasicLight, type Light, type ShowName } from './light/light.ts';
 import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
+import { changeCommands, lightCommand, type BasicLight, type Light, type SavedLight, type ShowName } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { show } from './motion/show.ts';
 import { sweep } from './motion/sweep.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
+import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
 
 export type Gadget = 'body' | 'stand';
 
@@ -19,6 +19,12 @@ type RemoteState = {
   standAnswered: boolean;
   /** 마지막에 켠 조명. 한 번도 고르지 않았으면 null */
   light: Light | null;
+  /** light를 한쪽에만 켰을 때 다른 쪽에 켜져 있는 조명 */
+  apart: Light | null;
+  /** 만드는 중이라 아직 저장하지 않은 조명. 실물에는 이것이 보인다. */
+  draft: Light | null;
+  /** 내 조명 */
+  saved: SavedLight[];
   /** 끄기를 눌렀으면 false. 끈 뒤에도 연결은 남는다. */
   on: boolean;
   /** LED가 순서대로 꺼지거나 켜지는 중이면 true */
@@ -30,8 +36,8 @@ type RemoteState = {
 const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
-  body: 'off', stand: 'off', failed: null, standAnswered: false, light: loadLastLight(), on: loadPower(), sweeping: false,
-  showing: 0,
+  body: 'off', stand: 'off', failed: null, standAnswered: false,
+  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, showing: 0,
 };
 const listeners = new Set<() => void>();
 
@@ -45,11 +51,6 @@ const devices: Record<Gadget, Device> = {
   stand: new Device(STAND_NAME, () => update({ stand: devices.stand.link })),
 };
 
-/** 연결된 기기 모두에 보낸다. 명령 줄이 기기마다 따로라서 한쪽이 느려도 다른 쪽은 기다리지 않는다. */
-function sendAll(command: Command) {
-  for (const device of Object.values(devices)) device.send(command);
-}
-
 const GADGETS = Object.keys(devices) as Gadget[];
 
 const motion = new Motion(() => {
@@ -57,15 +58,26 @@ const motion = new Motion(() => {
   update({ sweeping: false, showing: 0 });
 });
 
+const covers = ({ target }: Light, gadget: Gadget) =>
+  target === '함께' || target === (gadget === 'body' ? '본체만' : '베이스만');
+
+const isPreviewing = (gadget: Gadget) => state.draft !== null && covers(state.draft, gadget);
+
+/** 만드는 중인 조명을 빼고, 그 기기에 켜 둔 조명. */
+const keptLightOf = (gadget: Gadget) => (!state.light || covers(state.light, gadget) ? state.light : state.apart);
+
 /** 그 기기에 켜질 조명. */
-const lightOf = (_gadget: Gadget) => state.light;
+const lightOf = (gadget: Gadget) => (isPreviewing(gadget) ? state.draft : keptLightOf(gadget));
+
+/** 꺼 둔 채 조명을 만들면, 그 조명이 갈 기기만 잠시 켜진다. */
+const isLit = (gadget: Gadget) => state.on || isPreviewing(gadget);
 
 /** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
 function sync(gadget: Gadget) {
   // 남은 순서가 마지막 모습을 덮지 않게 한다.
   if (gadget === 'body' && state.showing) update({ showing: 0 });
   const light = lightOf(gadget);
-  if (!state.on) paint(gadget, BLACK);
+  if (!isLit(gadget)) paint(gadget, BLACK);
   else if (light) devices[gadget].send(lightCommand(light));
 }
 
@@ -74,6 +86,33 @@ const syncAll = () => GADGETS.forEach(sync);
 function paint(gadget: Gadget, color: string) {
   const bright = lightOf(gadget)?.bright ?? FIRST_BRIGHT;
   for (const command of paintCommands(color, bright)) devices[gadget].send(command);
+}
+
+/**
+ * 돌던 움직임을 멈추고 상태를 바꾼 뒤, 보여야 하는 조명이 달라진 기기에만 달라진 만큼 보낸다.
+ * again은 이미 켜져 있어도 다시 보낼 조명이다.
+ */
+function change(next: Partial<RemoteState>, again?: Light) {
+  const shownOn = (gadget: Gadget) => (isLit(gadget) ? lightOf(gadget) : null);
+  const before = GADGETS.map(shownOn);
+  // 움직임이 도중에 멈췄으면 LED가 섞여 있어서, 달라지지 않은 기기도 통째로 다시 맞춘다.
+  const stopped = motion.stop();
+  update(next);
+  GADGETS.forEach((gadget, i) => {
+    const light = shownOn(gadget);
+    if (light) {
+      const commands = stopped || light === again ? [lightCommand(light)] : changeCommands(before[i], light);
+      for (const command of commands) devices[gadget].send(command);
+    } else if (stopped || before[i]) {
+      paint(gadget, BLACK);
+    }
+  });
+}
+
+/** light를 켜면 양쪽에 무엇이 남는지. 한쪽에만 켜면 다른 쪽은 켜져 있던 조명 그대로고, 꺼져 있었으면 꺼진 채다. */
+function lightsWith(light: Light) {
+  const other = GADGETS.find((gadget) => !covers(light, gadget));
+  return { light, apart: other && state.on ? keptLightOf(other) : null };
 }
 
 function setPower(on: boolean) {
@@ -152,13 +191,16 @@ export const remote = {
   },
 
   turnOn(picked: BasicLight | Light) {
-    const light = { bright: state.light?.bright ?? FIRST_BRIGHT, ...picked };
-    motion.stop();
-    update({ light });
-    saveLastLight(light);
-    setPower(true);
-    if (light.kind === '연출') perform(light.name);
-    else syncAll();
+    const light: Light = { bright: state.light?.bright ?? FIRST_BRIGHT, target: '함께', ...picked };
+    const next = { ...lightsWith(light), on: true };
+    if (light.kind === '연출') {
+      update(next);
+      perform(light.name);
+    } else {
+      change(next, light);
+    }
+    saveLastLight(state);
+    savePower(true);
   },
 
   /** 발부터 머리까지 끈다. 연결은 남는다. */
@@ -174,11 +216,28 @@ export const remote = {
   /** 지금 조명의 밝기를 1~100으로 바꾼다. */
   setBright(bright: number) {
     if (!state.on || !state.light || state.light.bright === bright) return;
-    const light = { ...state.light, bright };
-    update({ light });
-    saveLastLight(light);
     // 켜지는 도중이면 남은 순서를 건너뛰고 새 밝기로 바로 켠다.
-    if (motion.stop()) syncAll();
-    else sendAll(brightCommand(bright));
+    change({ light: { ...state.light, bright } });
+    saveLastLight(state);
+  },
+
+  /** 만드는 중인 조명을 실물에 보여 준다. 마지막 조명은 그대로 기억한다. */
+  preview(draft: Light) {
+    change({ draft });
+  },
+
+  /** 저장하지 않고 나간다. 만들기 전 조명으로 돌아가고, 꺼져 있었거나 켠 조명이 없던 기기는 꺼진다. */
+  stopPreview() {
+    if (state.draft) change({ draft: null });
+  },
+
+  /** 만든 조명을 내 조명 맨 뒤에 넣고 켜 둔다. */
+  saveNew(light: Light) {
+    const added = { ...light, id: crypto.randomUUID() };
+    const saved = [...state.saved, added];
+    change({ ...lightsWith(added), draft: null, saved, on: true });
+    saveLastLight(state);
+    savePower(true);
+    storeSavedLights(saved);
   },
 };
