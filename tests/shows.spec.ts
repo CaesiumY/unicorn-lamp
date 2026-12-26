@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, reopenConnected, test } from './app.ts';
 
 const RED = '#FF2338';
 const GREEN = '#2BD964';
@@ -157,7 +157,9 @@ test('도중에 본체가 끊겼다가 다시 연결되면 둘 다 마지막 모
   await page.clock.runFor(700);
   await body.drop();
   await body.forget();
-  await press(page, '연결하기');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('다시 연결하는 중');
+  // 1초 뒤 저절로 다시 붙을 때 연출은 아직 끝나지 않았다.
+  await page.clock.runFor(1200);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('NT-D');
   await page.clock.runFor(5000);
   // 인사 뒤에 마지막 모습만 보내고, 남은 순서는 이어 가지 않는다.
@@ -169,7 +171,7 @@ test('다시 열면 연출을 되풀이하지 않고 마지막 모습으로 켠�
   await openShows(page);
   await press(page, 'NT-D');
   await page.clock.runFor(4000);
-  await openConnected(page);
+  await reopenConnected(page);
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['NT-D']);
   await page.clock.runFor(4000);
   expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);

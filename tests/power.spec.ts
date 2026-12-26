@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, reopenBothConnected, test } from './app.ts';
 
 const FOOT_TO_HEAD = [6, 1, 5, 2, 4, 3, 8, 7, 16, 12, 9, 14, 10, 15, 11, 13, 17];
 const HEAD_TO_FOOT = [17, 13, 11, 15, 10, 14, 9, 12, 16, 7, 8, 3, 4, 2, 5, 1, 6];
@@ -138,9 +138,9 @@ test('켜지는 도중에 밝기를 바꾸면 새 밝기로 바로 켜진다', a
 });
 
 test('끈 채로 다시 열면 켜지지 않고, 켜기를 누르면 직전 조명이 켜진다', async ({ page, body, stand }) => {
-  await lit(page);
+  await lit(page, '블루 브리딩', openBothConnected);
   await press(page, '끄기');
-  await openBothConnected(page);
+  await reopenBothConnected(page);
   await expect(page.getByText('꺼져 있어요')).toBeVisible();
   await page.clock.runFor(500);
   for (const gadget of [body, stand]) {
@@ -174,20 +174,20 @@ test('꺼져 있을 때 빛 창을 밀어도 그대로고, 조명을 누르면 �
   expect(await body.commands()).toEqual([RED_FLOW]);
 });
 
-test('꺼지는 도중에 끊겨도 다시 연결하면 꺼진 채로 맞춘다', async ({ page, body, stand }) => {
+test('꺼지는 도중에 끊겨도 다시 연결되면 꺼진 채로 맞춘다', async ({ page, body, stand }) => {
   const errors: Error[] = [];
   page.on('pageerror', (error) => errors.push(error));
   await lit(page, '블루 브리딩', openBothConnected);
   await press(page, '끄기');
   await page.clock.runFor(700);
+  await body.set({ refusals: 1 });
   await body.drop();
   await page.clock.runFor(2000);
   expect(await stand.leds()).toEqual(DARK);
   expect(await body.leds()).not.toEqual(DARK);
 
-  await press(page, '연결하기');
+  await page.clock.runFor(1500);
   await expect(page.getByText('꺼져 있어요')).toBeVisible();
-  await page.clock.runFor(500);
   expect(await body.leds()).toEqual(DARK);
   expect(errors).toEqual([]);
 });

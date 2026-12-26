@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBothConnected, openConnected, test } from './app.ts';
+import { expect, openBothConnected, openConnected, reopenBothConnected, reopenConnected, test } from './app.ts';
 
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 const nameBox = (page: Page) => page.getByRole('textbox', { name: '조명 이름' });
@@ -29,7 +29,7 @@ test('만든 조명을 저장하면 내 조명에 생기고 다시 열어도 남
   await expect(mine.getByText('1개')).toBeVisible();
   await expect(page.getByRole('button', { pressed: true })).toHaveText(['레드 스택']);
 
-  await openConnected(page);
+  await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 스택');
   await expect(mine.getByRole('button')).toHaveText(['레드 스택', '조명 만들기']);
 });
@@ -132,7 +132,7 @@ test('만드는 도중에 앱이 닫혀도 마지막 조명은 만들기 전 조
   await press(page, '레드 플로우');
   await openMake(page);
   await press(page, '그린');
-  await openConnected(page);
+  await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('레드 플로우');
 });
 
@@ -200,7 +200,7 @@ for (const [target, picked, other] of [['본체만', '본체', '베이스'], ['�
     expect(await theirs.commands()).toEqual([]);
 
     // 다시 열어 연결해도 양쪽이 각자의 조명으로 켜진다.
-    await openBothConnected(page);
+    await reopenBothConnected(page);
     await expect.poll(() => mine.leds()).toEqual(Array(17).fill('#2BD964'));
     await expect.poll(async () => (await theirs.commands()).at(-1)).toBe(RED_FLOW);
 
@@ -236,7 +236,7 @@ test('저장된 값이 깨져 있어도 앱이 열리고, 읽을 수 있는 조�
     localStorage.setItem('saved-lights', JSON.stringify([{ ...good, effect: '없는 효과' }, null, good]));
     localStorage.setItem('last-light', '{');
   });
-  await openConnected(page);
+  await reopenConnected(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('조명을 골라 주세요');
   await page.getByRole('tab', { name: '내 조명' }).click();
   await expect(page.getByRole('tabpanel').getByRole('button')).toHaveText(['블루 브리딩', '조명 만들기']);
