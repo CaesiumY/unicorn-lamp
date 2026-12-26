@@ -1,4 +1,5 @@
 import { test as base, expect, type Page } from '@playwright/test';
+import { installFakeAudio } from './fake/audio.ts';
 import {
   installFakeBluetooth, UNKNOWN_COLOR,
   type FakeOptions, type GadgetName, type GadgetSwitches,
@@ -68,6 +69,7 @@ export const test = base.extend<Fixtures>({
   fake: [{}, { option: true }],
   page: async ({ page, fake }, use) => {
     await page.addInitScript(installFakeBluetooth, { options: { ...DEFAULTS, ...fake }, unknownColor: UNKNOWN_COLOR });
+    await page.addInitScript(installFakeAudio);
     await use(page);
   },
   body: async ({ page }, use) => use(new GadgetHandle(page, '본체')),

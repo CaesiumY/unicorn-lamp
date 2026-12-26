@@ -117,6 +117,14 @@ export class Device {
     this.#queue?.push(command);
   }
 
+  /** 명령들을 보내고, 기기가 마지막 명령을 받았는지 알려 준다. */
+  async ask(commands: Command[]) {
+    if (!this.#replies) return false;
+    const received = this.#replies.next(commands.at(-1)![2]);
+    commands.forEach((command) => this.send(command));
+    return received;
+  }
+
   /** 아직 보내지 않은 명령을 버린다. */
   dropWaiting() {
     this.#queue?.clear();

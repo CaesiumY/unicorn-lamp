@@ -7,32 +7,47 @@ import { Make } from './Make.tsx';
 import { useScreen } from './navigation.ts';
 import { Notice } from './Notice.tsx';
 import { Settings } from './Settings.tsx';
+import { TimerPick } from './TimerPick.tsx';
+import { TimerRun } from './TimerRun.tsx';
 
 export function App() {
   const state = useSyncExternalStore(remote.subscribe, remote.getState);
-  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, saved } = state;
+  const { body, stand, failed, unapplied, gadgets, light, on, sweeping, saved, timer } = state;
   const screen = useScreen();
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
   if (!canUseBluetooth()) {
     return <Notice title="이 브라우저에서는 쓸 수 없어요" help="안드로이드 휴대폰의 Chrome에서 열어 주세요" />;
   }
-  if (screen === 'settings') return <Settings links={{ body, stand }} failed={failed} />;
-  if (screen === 'make') return <Make />;
-  if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} />;
-  if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
+  // 끝난 화면은 어느 화면에 있었든 보인다. 밑의 화면은 만들던 조명 같은 것이 남도록 숨기기만 한다.
+  const dark = timer && (screen === 'timer' || timer.phase !== 'running');
   return (
-    <Home
-      light={light}
-      on={on}
-      sweeping={sweeping}
-      saved={saved}
-      body={body}
-      stand={stand}
-      standWanted={gadgets.stand.known && !gadgets.stand.closed}
-      unapplied={unapplied.body || unapplied.stand}
-      list={list}
-      onList={setList}
-    />
+    <>
+      <div style={{ visibility: dark ? 'hidden' : undefined }}>{beneath()}</div>
+      {dark && <TimerRun {...timer} />}
+    </>
   );
+
+  function beneath() {
+    if (screen === 'settings') return <Settings links={{ body, stand }} failed={failed} />;
+    if (screen === 'make') return <Make />;
+    if (screen === 'timer') return <TimerPick />;
+    if (!gadgets.body.known) return <First gadget="body" link={body} failed={failed === 'body'} />;
+    if (body === 'on' && !gadgets.stand.known && !gadgets.standPostponed) return <First gadget="stand" link={stand} failed={failed === 'stand'} />;
+    return (
+      <Home
+        light={light}
+        on={on}
+        sweeping={sweeping}
+        timer={timer}
+        saved={saved}
+        body={body}
+        stand={stand}
+        standWanted={gadgets.stand.known && !gadgets.stand.closed}
+        unapplied={unapplied.body || unapplied.stand}
+        list={list}
+        onList={setList}
+      />
+    );
+  }
 }

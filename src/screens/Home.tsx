@@ -3,9 +3,11 @@ import { Tabs } from '@base-ui/react/tabs';
 import type { Link } from '../device/device.ts';
 import { BASIC_LIGHTS, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
 import { remote } from '../remote.ts';
+import type { TimerState } from '../timer/timer.ts';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { openScreen } from './navigation.ts';
+import { timeLeft } from './time.ts';
 
 const MINE = '내 조명';
 
@@ -13,6 +15,7 @@ type Props = {
   light: Light | null;
   on: boolean;
   sweeping: boolean;
+  timer: TimerState | null;
   saved: SavedLight[];
   body: Link;
   stand: Link;
@@ -43,7 +46,7 @@ const STAND_STATUS: Record<Link, string> = {
   lost: '본체 연결됨',
 };
 
-export function Home({ light, on, sweeping, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
+export function Home({ light, on, sweeping, timer, saved, body, stand, standWanted, unapplied, list, onList }: Props) {
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   const unlinked = body === 'on' ? null : UNLINKED[body];
   const standMissing = !unlinked && standWanted;
@@ -51,6 +54,11 @@ export function Home({ light, on, sweeping, saved, body, stand, standWanted, una
     <main className="screen">
       <div className="top">
         <p role="status">{unlinked ? '' : STAND_STATUS[stand]}</p>
+        {(timer || !unlinked) && (
+          <Button className="timer" aria-label={timer ? `타이머 ${timeLeft(timer.left)}` : undefined} onClick={() => openScreen('timer')}>
+            {timer ? timeLeft(timer.left) : '타이머'}
+          </Button>
+        )}
         <Button className="icon" aria-label="설정" onClick={() => openScreen('settings')}>
           <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />

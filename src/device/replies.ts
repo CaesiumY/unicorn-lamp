@@ -11,6 +11,7 @@ const CHANGES = new Set([LIGHT, 0x03, 0x04, 0x05, 0x07, FRAME]);
 export class Replies {
   #deadlines = new Map<number, number>();
   #failed = new Set<number>();
+  #asking = new Map<number, ((received: boolean) => void)[]>();
   #onChange: () => void;
 
   constructor(onChange: () => void) {
@@ -19,6 +20,13 @@ export class Replies {
 
   get failing() {
     return this.#failed.size > 0;
+  }
+
+  /** 이 종류의 명령을 기기가 받았는지. 답이 오거나, 기한이 지나거나, 연결이 끊기면 정해진다. */
+  next(kind: number) {
+    return new Promise<boolean>((resolve) => {
+      this.#asking.set(kind, [...this.#asking.get(kind) ?? [], resolve]);
+    });
   }
 
   /** 명령을 실제로 보낼 때 부른다. 같은 종류를 이미 기다리면 처음 기한을 그대로 둔다. */
@@ -36,7 +44,7 @@ export class Replies {
       this.fail(kind);
       return;
     }
-    this.#settle(kind);
+    this.#settle(kind, true);
     // 밝기만 받았다고 못 켠 조명이 켜진 것은 아니다. 전체를 바꾸는 명령만 앞의 실패까지 덮는다.
     if (kind === LIGHT || kind === FRAME) this.#failed.clear();
     else this.#failed.delete(kind);
@@ -44,7 +52,7 @@ export class Replies {
   }
 
   fail(kind: number) {
-    this.#settle(kind);
+    this.#settle(kind, false);
     if (!CHANGES.has(kind)) return;
     this.#failed.add(kind);
     this.#onChange();
@@ -54,10 +62,13 @@ export class Replies {
     this.#deadlines.forEach((timer) => clearTimeout(timer));
     this.#deadlines.clear();
     this.#failed.clear();
+    for (const kind of this.#asking.keys()) this.#settle(kind, false);
   }
 
-  #settle(kind: number) {
+  #settle(kind: number, received: boolean) {
     clearTimeout(this.#deadlines.get(kind));
     this.#deadlines.delete(kind);
+    this.#asking.get(kind)?.forEach((resolve) => resolve(received));
+    this.#asking.delete(kind);
   }
 }

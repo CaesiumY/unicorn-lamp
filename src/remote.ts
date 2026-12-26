@@ -8,6 +8,7 @@ import { loadGadgets, saveGadgets, type SavedGadgets } from './store/gadgets.ts'
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
+import { Timer, type TimerState } from './timer/timer.ts';
 
 export type Gadget = 'body' | 'stand';
 
@@ -31,6 +32,8 @@ type RemoteState = {
   on: boolean;
   /** LED가 순서대로 꺼지거나 켜지는 중이면 true */
   sweeping: boolean;
+  /** 가고 있거나 끝난 타이머. 없으면 null */
+  timer: TimerState | null;
 };
 
 const GADGETS: Gadget[] = ['body', 'stand'];
@@ -38,7 +41,7 @@ const FIRST_BRIGHT = 80;
 
 let state: RemoteState = {
   body: 'off', stand: 'off', failed: null, unapplied: { body: false, stand: false }, gadgets: loadGadgets(),
-  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false,
+  ...loadLastLight(), draft: null, saved: loadSavedLights(), on: loadPower(), sweeping: false, timer: null,
 };
 const listeners = new Set<() => void>();
 
@@ -64,10 +67,16 @@ function follow(gadget: Gadget) {
   const connected = link === 'on' && state[gadget] !== 'on';
   update({ [gadget]: link, unapplied: { ...state.unapplied, [gadget]: failing } });
   if (!connected) return;
+  met.add(gadget);
   if (state.failed === gadget) update({ failed: null });
   remember({ [gadget]: { known: true, closed: false } });
   sync(gadget);
+  // 못 껐다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
+  if (state.timer?.phase === 'failed') void timer.turnOff();
 }
+
+/** 앱을 연 뒤에 연결된 적이 있는 기기 */
+const met = new Set<Gadget>();
 
 const motion = new Motion(() => {
   for (const device of Object.values(devices)) device.dropWaiting();
@@ -82,8 +91,14 @@ const isPreviewing = (gadget: Gadget) => state.draft !== null && covers(state.dr
 /** 만드는 중인 조명을 빼고, 그 기기에 켜 둔 조명. */
 const keptLightOf = (gadget: Gadget) => (!state.light || covers(state.light, gadget) ? state.light : state.apart);
 
-/** 그 기기에 켜질 조명. */
-const lightOf = (gadget: Gadget) => (isPreviewing(gadget) ? state.draft : keptLightOf(gadget));
+/** 타이머가 끝나 갈 때 밝기를 원래의 몇 배로 보일지. */
+let dim = 1;
+
+/** 그 기기에 켜질 조명. 타이머가 어둡게 하는 중이면 밝기만 그만큼 낮다. */
+function lightOf(gadget: Gadget) {
+  const light = isPreviewing(gadget) ? state.draft : keptLightOf(gadget);
+  return light && dim < 1 ? { ...light, bright: Math.max(1, Math.round(light.bright * dim)) } : light;
+}
 
 /** 꺼 둔 채 조명을 만들면, 그 조명이 갈 기기만 잠시 켜진다. */
 const isLit = (gadget: Gadget) => state.on || isPreviewing(gadget);
@@ -94,6 +109,9 @@ function sync(gadget: Gadget) {
   if (!isLit(gadget)) paint(gadget, BLACK);
   else if (light) devices[gadget].send(lightCommand(light));
 }
+
+/** 그 기기에 지금 보여야 하는 조명. 꺼져 있어야 하면 null */
+const shownOn = (gadget: Gadget) => (isLit(gadget) ? lightOf(gadget) : null);
 
 const syncAll = () => GADGETS.forEach(sync);
 
@@ -107,7 +125,6 @@ function paint(gadget: Gadget, color: string) {
  * again은 이미 켜져 있어도 다시 보낼 조명이다.
  */
 function change(next: Partial<RemoteState>, again?: Light) {
-  const shownOn = (gadget: Gadget) => (isLit(gadget) ? lightOf(gadget) : null);
   const before = GADGETS.map(shownOn);
   // 움직임이 도중에 멈췄으면 LED가 섞여 있어서, 달라지지 않은 기기도 통째로 다시 맞춘다.
   const stopped = motion.stop();
@@ -115,7 +132,7 @@ function change(next: Partial<RemoteState>, again?: Light) {
   GADGETS.forEach((gadget, i) => {
     const light = shownOn(gadget);
     if (light) {
-      const commands = stopped || light === again ? [lightCommand(light)] : changeCommands(before[i], light);
+      const commands = stopped || (again && covers(again, gadget)) ? [lightCommand(light)] : changeCommands(before[i], light);
       for (const command of commands) devices[gadget].send(command);
     } else if (stopped || before[i]) {
       paint(gadget, BLACK);
@@ -155,6 +172,41 @@ function sweepTo(on: boolean) {
     },
   }));
 }
+
+/** 켜진 조명과 도는 움직임은 그대로 두고 밝기만 낮추거나 되돌린다. */
+function setDim(level: number) {
+  if (dim === level) return;
+  const before = GADGETS.map(shownOn);
+  dim = level;
+  GADGETS.forEach((gadget, i) => {
+    const light = shownOn(gadget);
+    if (light) for (const command of changeCommands(before[i], light)) devices[gadget].send(command);
+  });
+}
+
+/** 하던 것을 모두 그만두고 LED를 한꺼번에 끈다. 끊긴 기기에는 다시 연결해 보고, 모두 껐으면 true. */
+async function blackOut() {
+  motion.stop();
+  dim = 1;
+  update({ draft: null });
+  setPower(false);
+  // 직접 끊었거나 이번에 연결한 적이 없는 기기는 이 앱이 켜 둔 것이 아니다.
+  const lit = GADGETS.filter((gadget) => met.has(gadget) && !state.gadgets[gadget].closed);
+  const off = await Promise.all(lit.map(async (gadget) => {
+    for (let tries = 0; tries < 2; tries += 1) {
+      if (!(await reconnect(gadget))) return false;
+      if (await devices[gadget].ask(paintCommands(BLACK, lightOf(gadget)?.bright ?? FIRST_BRIGHT))) return true;
+    }
+    return false;
+  }));
+  return off.length > 0 && off.every(Boolean);
+}
+
+const timer = new Timer({
+  onChange: (state) => update({ timer: state }),
+  dim: setDim,
+  turnOff: blackOut,
+});
 
 /**
  * 고르는 창 없이 지금 다시 연결해 보고, 연결됐는지 알려 준다.
@@ -244,6 +296,23 @@ export const remote = {
   /** 머리부터 발까지 직전 조명을 켠다. */
   turnBackOn() {
     sweepTo(true);
+  },
+
+  /** minutes분 뒤에 끈다. 누른 자리에서 바로 불러야 한다. */
+  startTimer(minutes: number) {
+    timer.start(minutes);
+  },
+
+  /** 타이머를 취소하거나, 끝난 타이머를 치운다. */
+  clearTimer() {
+    timer.clear();
+  },
+
+  /** 타이머가 끄지 못한 불을 다시 끈다. */
+  async retryTimerOff() {
+    // 모두 직접 끊었으면 연결부터 해야 끌 수 있다.
+    if (GADGETS.every((gadget) => state.gadgets[gadget].closed || !met.has(gadget))) await remote.connect('body');
+    await timer.turnOff();
   },
 
   /** 지금 조명의 밝기를 1~100으로 바꾼다. */

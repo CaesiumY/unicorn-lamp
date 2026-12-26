@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** 첫 화면 위에 여는 화면. */
-type Screen = 'settings' | 'make';
+type Screen = 'settings' | 'make' | 'timer';
 
 // 여는 화면을 브라우저 기록에 쌓아, 휴대폰의 뒤로 가기가 앱을 나가지 않고 앞 화면으로 돌아가게 한다.
 const listeners = new Set<() => void>();
