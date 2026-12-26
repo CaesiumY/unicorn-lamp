@@ -2,6 +2,9 @@ import { CommandQueue, type Command } from './queue.ts';
 import { Replies, REPLY_MS } from './replies.ts';
 import { within } from './within.ts';
 
+// 이름의 앞부분과 광고는 본체와 베이스가 같다. 이름의 뒷부분은 기기마다 다르다.
+const NAME_PREFIX = '632-';
+const ADVERTISED = 0xaf30;
 const SERVICE = 0xa950;
 const WRITE = 0xa951;
 const NOTIFY = 0xa953;
@@ -12,10 +15,17 @@ const CONNECT_MS = 10_000;
 // 직접 끊을 때 남은 명령을 마저 보내는 시간.
 const LAST_WORDS_MS = 500;
 const SIGNAL_MS = 10_000;
+// 새로 고른 기기가 인사에 답하기를 기다리는 시간.
+const KIND_MS = 1000;
 const RETRY_GAPS_MS = [1000, 2000, 4000, 8000, 15_000, 30_000];
 
-export const BODY_NAME = '632-221bedd30f4f8';
-export const STAND_NAME = '632-2214e0e594727';
+export type Gadget = 'body' | 'stand';
+
+/** 인사의 답에 들어 있는 기기 종류. 여기 없는 값이면 어느 쪽인지 모르는 것으로 친다. */
+const KINDS = new Map<number, Gadget>([[0x00, 'body'], [0x02, 'stand']]);
+
+/** 본체를 고를 자리에서 베이스를, 또는 그 반대로 골랐을 때 던진다. */
+export class WrongGadget extends Error {}
 
 export const canUseBluetooth = () => Boolean(navigator.bluetooth);
 
@@ -28,10 +38,14 @@ export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 /** 본체나 베이스 한 대의 연결, 다시 연결, 명령 줄. */
 export class Device {
   link: Link = 'off';
-  #name: string;
+  /** 연결한 기기의 블루투스 이름. 기억한 기기를 이것으로 찾는다. */
+  name: string;
+  #gadget: Gadget;
   #onChange: () => void;
   /** 고르는 창 없이 연결할 수 있는 기기 */
   #device: BluetoothDevice | null = null;
+  /** 다른 쪽 기기로 보여서 연결을 끊은 기기 */
+  #refused: BluetoothDevice | null = null;
   /** 지금 시도하거나 연결한 자리. 포기하거나 끊으면 null */
   #gatt: BluetoothRemoteGATTServer | null = null;
   #queue: CommandQueue | null = null;
@@ -43,8 +57,9 @@ export class Device {
   #gaps: number[] = [];
   #timer = 0;
 
-  constructor(name: string, onChange: () => void) {
-    this.#name = name;
+  constructor(gadget: Gadget, name: string, onChange: () => void) {
+    this.#gadget = gadget;
+    this.name = name;
     this.#onChange = onChange;
   }
 
@@ -65,18 +80,22 @@ export class Device {
     const devices = await navigator.bluetooth.getDevices().catch(() => []);
     // 찾는 사이에 사용자가 직접 고르기 시작했으면 그쪽에 맡긴다.
     if (this.#device || this.link === 'connecting') return false;
-    this.#device = devices.find(({ name }) => name === this.#name) ?? null;
+    this.#device = devices.find(({ name }) => name === this.name) ?? null;
     if (!this.#device && expected) this.#setLink('off');
     return this.remembered;
   }
 
-  /** 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다. */
-  async choose() {
+  /**
+   * 고르는 창을 띄워 연결한다. 사용자가 창을 닫으면 false, 연결하지 못하면 예외를 던진다.
+   * only가 있으면 그 이름만 보여 준다. 없으면 except를 뺀 모두를 보여 주고, 다른 쪽을 고르면 WrongGadget을 던진다.
+   */
+  async choose({ only, except }: { only?: string; except?: string }) {
     this.#setLink('connecting');
     let device: BluetoothDevice;
     try {
       device = await navigator.bluetooth.requestDevice({
-        filters: [{ name: this.#name }],
+        filters: only ? [{ name: only }] : [{ namePrefix: NAME_PREFIX }, { services: [ADVERTISED] }],
+        ...(!only && except && { exclusionFilters: [{ name: except }] }),
         optionalServices: [SERVICE],
       });
     } catch (error) {
@@ -84,12 +103,33 @@ export class Device {
       if (error instanceof DOMException && error.name === 'NotFoundError') return false;
       throw error;
     }
+    await this.#openChosen(device, !only);
+    return true;
+  }
+
+  /** WrongGadget으로 끊은 기기에, 종류를 확인하지 않고 연결한다. 연결하지 못하면 예외를 던진다. */
+  async acceptRefused() {
+    if (!this.#refused) return;
+    this.#setLink('connecting');
+    await this.#openChosen(this.#refused, false);
+  }
+
+  /** 연결되어 있지 않은 기기를 잊는다. */
+  forget() {
+    this.#device = null;
+    this.name = '';
+    this.#setLink('off');
+  }
+
+  async #openChosen(device: BluetoothDevice, checksKind: boolean) {
     this.#stop = new AbortController();
+    this.#refused = null;
     try {
-      await this.#open(device, this.#stop.signal);
-      return true;
+      await this.#open(device, this.#stop.signal, checksKind);
     } catch (error) {
-      this.#setLink('lost');
+      const wrong = error instanceof WrongGadget;
+      if (wrong) this.#refused = device;
+      this.#setLink(wrong ? 'off' : 'lost');
       throw error;
     }
   }
@@ -169,12 +209,17 @@ export class Device {
     if (gap) this.#timer = window.setTimeout(() => void this.#try(device), gap);
   }
 
-  async #open(device: BluetoothDevice, stop: AbortSignal) {
+  async #open(device: BluetoothDevice, stop: AbortSignal, checksKind = false) {
     const gatt = device.gatt!;
     this.#gatt = gatt;
     device.addEventListener('gattserverdisconnected', this.#lose);
     try {
       const { writer, notifier } = await within(CONNECT_MS, this.#prepare(gatt), stop);
+      if (checksKind) {
+        const kind = await askKind(writer, notifier, stop);
+        if (kind && kind !== this.#gadget) throw new WrongGadget();
+        if (!gatt.connected) throw new Error('확인하는 사이에 끊김');
+      }
       const replies = new Replies(this.#onChange);
       notifier.addEventListener('characteristicvaluechanged', () => {
         if (this.#replies === replies && notifier.value) replies.read(notifier.value);
@@ -190,8 +235,10 @@ export class Device {
           throw error;
         }
       });
-      this.#queue.push(HELLO);
+      // 종류를 확인했으면 인사는 이미 했다.
+      if (!checksKind) this.#queue.push(HELLO);
       this.#device = device;
+      this.name = device.name ?? '';
       this.#gaps = [];
       this.#setLink('on');
     } catch (error) {
@@ -233,6 +280,28 @@ export class Device {
   #setLink(link: Link) {
     this.link = link;
     this.#onChange();
+  }
+}
+
+/** 인사하고 그 답에서 본체인지 베이스인지 읽는다. 답이 없거나 모르는 답이면 null */
+async function askKind(writer: BluetoothRemoteGATTCharacteristic, notifier: BluetoothRemoteGATTCharacteristic, stop: AbortSignal) {
+  const heard = new AbortController();
+  const kind = new Promise<Gadget | null>((resolve) => {
+    notifier.addEventListener('characteristicvaluechanged', () => {
+      const reply = notifier.value;
+      // 55 FF 01 [길이] [배터리로 추정] [종류] ...
+      if (!reply || reply.byteLength < 6 || reply.getUint16(0) !== 0x55ff || reply.getUint8(2) !== HELLO[2]) return;
+      resolve(KINDS.get(reply.getUint8(5)) ?? null);
+    }, { signal: heard.signal });
+  });
+  writer.writeValueWithoutResponse(new Uint8Array(HELLO)).catch((error) => console.warn('인사를 보내지 못함', error));
+  try {
+    return await within(KIND_MS, kind, stop);
+  } catch (error) {
+    if (stop.aborted) throw error;
+    return null;
+  } finally {
+    heard.abort();
   }
 }
 

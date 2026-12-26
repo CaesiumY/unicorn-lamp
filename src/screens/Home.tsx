@@ -4,6 +4,7 @@ import type { Link } from '../device/device.ts';
 import { BASIC_LIGHTS, idOf, type BasicLight, type Light, type SavedLight } from '../light/light.ts';
 import { remote } from '../remote.ts';
 import type { TimerState } from '../timer/timer.ts';
+import { WRONG } from './First.tsx';
 import { LightWindow } from './LightWindow.tsx';
 import { lookOf } from './look.ts';
 import { openScreen } from './navigation.ts';
@@ -23,6 +24,8 @@ type Props = {
   stand: Link;
   /** 써 온 베이스이고 직접 끊지 않았으면 true. 끊겨 있으면 알린다. */
   standWanted: boolean;
+  /** 베이스 자리에서 본체를 골랐으면 true */
+  standWrong: boolean;
   /** 조명을 바꾸지 못했으면 true */
   unapplied: boolean;
   /** 보고 있는 목록. 아직 고르지 않았으면 null */
@@ -49,7 +52,7 @@ const STAND_STATUS: Record<Link, string> = {
 };
 
 export function Home(props: Props) {
-  const { light, on, sweeping, showing, playing, timer, saved, body, stand, standWanted, unapplied, list, onList } = props;
+  const { light, on, sweeping, showing, playing, timer, saved, body, stand, standWanted, standWrong, unapplied, list, onList } = props;
   const lists: [string, (BasicLight | SavedLight)[]][] = [...Object.entries(BASIC_LIGHTS), [MINE, saved]];
   const unlinked = body === 'on' ? null : UNLINKED[body];
   const standMissing = !unlinked && standWanted;
@@ -76,6 +79,7 @@ export function Home(props: Props) {
       {standMissing && stand === 'off' && (
         <Alert text="베이스를 연결해 주세요" action="연결하기" onAct={() => remote.connect('stand')} />
       )}
+      {standWrong && <Alert text={WRONG.stand} action="다시 고르기" onAct={() => remote.connect('stand')} />}
       {!unlinked && unapplied && <Alert text="조명을 바꾸지 못했어요" action="다시 적용" onAct={remote.reapply} />}
       <div className="now">
         <div className="now-text">

@@ -71,7 +71,7 @@ test.describe('본체 전원이 꺼져 있으면', () => {
   test('베이스가 대신 연결되지 않는다', async ({ page, stand }) => {
     await page.goto('/');
     await page.getByRole('button', { name: '연결하기' }).click();
-    await expect(page.getByRole('button', { name: '연결하기' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: '다시 고르기' })).toBeEnabled();
     await expect(page.getByRole('heading')).toHaveText('본체를 연결해 주세요');
     expect((await stand.state()).connected).toBe(false);
   });

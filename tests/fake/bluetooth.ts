@@ -11,6 +11,8 @@ export type GadgetSwitches = {
   rejects: boolean;
   /** true면 연결 시도가 끝나지 않는다. false로 돌리면 앱이 그사이 포기했더라도 그제야 붙는다. */
   hangs: boolean;
+  /** 인사의 답에 넣는 기기 종류. 실물에서 본체는 0, 베이스는 2였다. */
+  kind: number;
   /** 앞으로 이 횟수만큼 연결을 거부한다. */
   refusals: number;
 };
@@ -26,6 +28,10 @@ export type FakeOptions = {
   recallMs: number;
   /** true면 사용자가 고르는 창을 그냥 닫는다. */
   cancelsChooser: boolean;
+  /** 고르는 창에서 사용자가 고르는 기기. 없으면 목록의 첫 기기를 고른다. */
+  picks: GadgetName | null;
+  /** 가짜 기기의 블루투스 이름 */
+  names: Record<GadgetName, string>;
   gadgets: Partial<Record<GadgetName, Partial<GadgetSwitches>>>;
 };
 
@@ -47,6 +53,8 @@ declare global {
   interface Window {
     fakeBluetooth: {
       options: FakeOptions;
+      /** 고르는 창에 보였던 기기. 창을 띄울 때마다 하나씩 쌓인다. */
+      choosers: GadgetName[][];
       gadgets: Record<GadgetName, {
         switches: GadgetSwitches;
         received: Received[];
@@ -70,6 +78,7 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     return;
   }
 
+  const ADVERTISED = 0xaf30;
   const SERVICE = 0xa950;
   const WRITE = 0xa951;
   const NOTIFY = 0xa953;
@@ -191,7 +200,11 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
       const { notify } = this;
       if (!this.switches.replies || !notify?.notifying) return;
       queueMicrotask(() => {
-        notify.value = new DataView(Uint8Array.of(0x55, 0xaa, kind, 1, 1, 0, 0).buffer);
+        // 인사에는 다른 명령과 달리 지금 상태로 답한다.
+        const reply = kind === 0x01
+          ? [0x55, 0xff, kind, 0x0c, 0x64, this.switches.kind, 1, 0, 0, 0, 0, 0, 0, this.state.bright, this.state.speed, 0, 0, 1]
+          : [0x55, 0xaa, kind, 1, 1, 0, 0];
+        notify.value = new DataView(new Uint8Array(reply).buffer);
         notify.dispatchEvent(new Event('characteristicvaluechanged'));
       });
     }
@@ -226,21 +239,31 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
     }
   }
 
-  const make = (key: GadgetName, name: string) =>
-    new Gadget(name, { powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
+  const make = (key: GadgetName, kind: number) =>
+    new Gadget(options.names[key], { kind, powered: true, replies: true, stalls: false, rejects: false, hangs: false, refusals: 0, ...options.gadgets[key] });
   const gadgets = {
-    본체: make('본체', '632-221bedd30f4f8'),
-    베이스: make('베이스', '632-2214e0e594727'),
+    본체: make('본체', 0x00),
+    베이스: make('베이스', 0x02),
   };
+
+  type Filter = { name?: string; namePrefix?: string; services?: number[] };
+  const choosers: GadgetName[][] = [];
 
   const remembered = () => new Set<GadgetName>(
     JSON.parse(sessionStorage.getItem(REMEMBERED_KEY) ?? 'null') ?? options.remembered);
 
   const bluetooth = {
-    async requestDevice({ filters }: { filters: { name?: string }[] }) {
+    async requestDevice({ filters, exclusionFilters = [] }: { filters: Filter[]; exclusionFilters?: Filter[] }) {
       if (!navigator.userActivation.isActive) throw fail('SecurityError', '사용자가 누른 것이 아님');
-      const found = (['본체', '베이스'] as const).find((key) =>
-        gadgets[key].switches.powered && filters.some(({ name }) => name === gadgets[key].name));
+      const shown = (['본체', '베이스'] as const).filter((key) => {
+        const matches = ({ name, namePrefix, services }: Filter) =>
+          (name === undefined || name === gadgets[key].name)
+          && (namePrefix === undefined || gadgets[key].name.startsWith(namePrefix))
+          && (services === undefined || services.every((service) => service === ADVERTISED));
+        return gadgets[key].switches.powered && filters.some(matches) && !exclusionFilters.some(matches);
+      });
+      choosers.push(shown);
+      const found = shown.find((key) => key === (options.picks ?? shown[0]));
       // 고를 기기가 없으면 사용자는 창을 닫을 수밖에 없다.
       if (options.cancelsChooser || !found) throw fail('NotFoundError', '고르는 창을 닫음');
       sessionStorage.setItem(REMEMBERED_KEY, JSON.stringify([...remembered().add(found)]));
@@ -258,5 +281,5 @@ export function installFakeBluetooth({ options, unknownColor }: { options: FakeO
   }
 
   Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: bluetooth });
-  window.fakeBluetooth = { options, gadgets };
+  window.fakeBluetooth = { options, choosers, gadgets };
 }
