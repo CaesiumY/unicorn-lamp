@@ -482,7 +482,8 @@ export const remote = {
       const lit = slots.filter(({ seen }) => seen);
       await (lit.length > 0 ? connectSome(lit) : remote.connectAll());
     }
-    await timer.turnOff();
+    // 연결을 기다리는 동안 새 타이머를 시작했으면 그 타이머를 끝내지 않는다.
+    if (state.timer?.phase !== 'running') await timer.turnOff();
   },
 
   /** 지금 조명의 밝기를 1~100으로 바꾼다. */

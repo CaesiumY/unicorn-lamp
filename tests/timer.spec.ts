@@ -343,6 +343,28 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     expect(await body.leds()).toEqual(DARK);
   });
 
+  test('다시 끄기가 닿지 않는 기기를 기다리는 동안 시작한 새 타이머는 끝내지 않는다', async ({ page, body, stand }) => {
+    await runUntil(page, 60);
+    await press(page, '조명 바꾸기');
+    await press(page, '설정');
+    await press(page, '기기 1 연결 끊기');
+    await press(page, '기기 2 연결 끊기');
+    await page.clock.runFor(61_000);
+    await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    await stand.set({ hangs: true });
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    await press(page, '조명 바꾸기');
+    await press(page, '뒤로');
+    await press(page, '레드 플로우');
+    await press(page, '타이머');
+    await press(page, '15분');
+    await press(page, '시작');
+    await page.clock.runFor(60_000);
+    await expect(left(page)).toHaveText('14:00');
+    expect(await body.leds()).toEqual(Array(17).fill('#FF2338'));
+  });
+
   test('앱을 연 뒤로 연결된 적 없는 베이스도 닿으면 끈다', async ({ page, stand }) => {
     await runUntil(page, 5, reopenWithoutStand);
     await stand.setPower(true);
