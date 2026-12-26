@@ -48,25 +48,25 @@ MGEX 유니콘 건담 모형에 넣은 블루투스 LED 킷을 안드로이드 �
 
 ## 개발
 
-Node 22 이상이 필요합니다.
+Node 22 이상과 pnpm 10이 필요합니다.
 
 ```
-npm ci
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 `http://localhost:5173`을 Chrome에서 엽니다. 블루투스는 https나 localhost 주소에서만 됩니다.
-설치와 오프라인은 빌드한 앱에서만 되므로 `npm run build` 뒤에 `npm run preview`로 엽니다.
+설치와 오프라인은 빌드한 앱에서만 되므로 `pnpm build` 뒤에 `pnpm preview`로 엽니다.
 
 ### 시험
 
 ```
-npx playwright install chromium   # 처음 한 번
-npm test
-npm run typecheck
+pnpm exec playwright install chromium   # 처음 한 번
+pnpm test
+pnpm typecheck
 ```
 
-`npm test`는 앱을 빌드해 브라우저에서 열고, 가짜 본체와 베이스를 끼워 화면을 눌러 봅니다. 그래서 유니콘이 없어도 돌릴 수 있습니다. 포트가 겹치면 환경 변수 `PORT`로 바꿉니다.
+`pnpm test`는 앱을 빌드해 브라우저에서 열고, 가짜 본체와 베이스를 끼워 화면을 눌러 봅니다. 그래서 유니콘이 없어도 돌릴 수 있습니다. 포트가 겹치면 환경 변수 `PORT`로 바꿉니다.
 
 ### 구조
 
