@@ -6,6 +6,25 @@ const BLACK = Array(17).fill('#000000');
 
 const row = (page: Page, name: string) => page.locator('.gadget').filter({ hasText: name }).getByRole('status');
 
+/** 세 낱말이 넘는 안내인데 마지막 줄에 낱말이 하나만 남은 것. */
+const strayWords = (page: Page) => page.locator('.auto').evaluate((group) => {
+  const found: string[] = [];
+  const texts = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    const text = node.textContent!.trim();
+    const last = text.lastIndexOf(' ');
+    if (node.parentElement!.closest('code, button') || text.split(' ').length <= 3) continue;
+    const topOf = (from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(node!, from);
+      range.setEnd(node!, to);
+      return range.getBoundingClientRect().top;
+    };
+    if (topOf(last - 1, last) < topOf(last + 1, text.length)) found.push(text);
+  }
+  return found;
+});
+
 async function openSettings(page: Page) {
   await openBothConnected(page);
   await press(page, '레드 브리딩');
@@ -261,6 +280,52 @@ test.describe('시계를 멈추고', () => {
     expect(await newBody.attempts()).toHaveLength(2);
   });
 
+  test('두 번 다 포기한 연결이 늦게 붙으면 남기지 않고 끊는다', async ({ page, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '설정');
+    await newBody.set({ hangs: true });
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(10_020);
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(10_030);
+    await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+    // 나중 시도가 먼저 붙고, 처음 시도가 그 뒤에 붙는다.
+    await newBody.set({ hangs: false });
+    await page.clock.runFor(500);
+    expect((await newBody.state()).connected).toBe(false);
+  });
+
+  test('다시 고른 연결이 거부된 뒤에 포기한 연결이 붙어도 남기지 않고 끊는다', async ({ page, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '설정');
+    await newBody.set({ hangs: true });
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(10_020);
+    await press(page, '본체 바꾸기');
+    await page.clock.runFor(40);
+    await newBody.set({ hangs: false, refusals: 1 });
+    await page.clock.runFor(500);
+    await expect(row(page, '본체')).toHaveText('바꾸지 못했어요');
+    expect((await newBody.state()).connected).toBe(false);
+  });
+
+  test('바꾸는 중에 첫 화면에서 연결하기를 눌러도 따로 연결하지 않는다', async ({ page, body, newBody }) => {
+    await openStopped(page, newBody);
+    await press(page, '설정');
+    await press(page, '본체 연결 끊기');
+    await page.clock.runFor(1000);
+    const before = (await body.attempts()).length;
+    await newBody.set({ hangs: true });
+    await press(page, '본체 바꾸기');
+    await press(page, '뒤로');
+    await press(page, '연결하기');
+    await page.clock.runFor(100);
+    expect(await body.attempts()).toHaveLength(before);
+    await newBody.set({ hangs: false });
+    await page.clock.runFor(200);
+    await expect(page.getByRole('status')).toHaveText('본체, 베이스 연결됨');
+  });
+
   test('한쪽에만 켠 조명은 맞바꾸면 새 자리를 따라간다', async ({ page, body, stand, newBody }) => {
     await openStopped(page, newBody);
     await press(page, '블루 브리딩');
@@ -301,6 +366,7 @@ for (const large of LARGE_TEXT) {
     for (const answer of ['네', '아니요']) {
       await press(page, answer);
       await expectNothingHidden(page);
+      expect(await strayWords(page)).toEqual([]);
     }
     // 저장했다는 말은 잠깐만 보여서, 시계를 멈추고 잰다.
     await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
@@ -309,9 +375,12 @@ for (const large of LARGE_TEXT) {
     const edges = await page.locator('.backup').evaluate((group) => {
       const range = document.createRange();
       const boxOf = (el: Element) => { range.selectNodeContents(el); return range.getBoundingClientRect(); };
-      return { label: boxOf(group.querySelector('button')!).right, note: boxOf(group.querySelector('.saved-note')!).left };
+      const [label, note] = [boxOf(group.querySelector('button')!), boxOf(group.querySelector('.saved-note')!)];
+      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+      return { label: label.right, note: note.left, lower: middle(note) - middle(label) };
     });
     expect(edges.note).toBeGreaterThan(edges.label);
+    expect(Math.abs(edges.lower)).toBeLessThan(3);
   });
 }
 

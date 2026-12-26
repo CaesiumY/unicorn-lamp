@@ -385,7 +385,8 @@ export const remote = {
   /** 사용자가 눌러서 연결한다. 기억하지 못하는 기기면 고르는 창을 띄우므로, 누른 자리에서 바로 불러야 한다. */
   async connect(gadget: Gadget) {
     const device = devices[gadget];
-    if (device.link === 'connecting') return;
+    // 바꾸는 중이면 곧 이 자리에 새 기기가 온다.
+    if (device.link === 'connecting' || state.notices[gadget] === 'replacing') return;
     clearNotice(gadget);
     const warn = () => {
       // 그사이 기기를 다시 고르거나 바꾸기 시작했으면, 그만둔 연결의 실패는 알리지 않는다.

@@ -34,7 +34,7 @@ export function AutoConnect() {
         )}
         {chrome === false && (
           <div className="other-browser">
-            <p className="note">자동 연결은 Chrome에서만 돼요<br />앱 주소를 복사해 Chrome에서 여세요</p>
+            <p className="note"><span>자동 연결은 Chrome에서만 돼요</span> <span>앱 주소를 복사해 Chrome에서 여세요</span></p>
             <CopyButton label="앱 주소 복사" text={location.origin} />
           </div>
         )}

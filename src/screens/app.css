@@ -110,7 +110,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 500;
 }
 .backup [role='status'] { font-size: 15px; color: #C3C3C6; }
-.saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
+.saved-note { position: absolute; top: 6px; right: 22px; display: flex; align-items: center; height: 58px; pointer-events: none; }
 .restored-note:not(:empty) { padding: 0 16px 10px; }
 
 .fill-button {
@@ -129,6 +129,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .fill-button[data-disabled] { color: #7A7A85; }
 .fill-button svg { flex-shrink: 0; }
 .note { font-size: 15px; line-height: 1.5; color: #C3C3C6; }
+.note span { display: block; }
 .swap { padding: 4px; }
 .swap .note { margin: 0 12px 8px; }
 
@@ -351,7 +352,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .make > .tabs { background: #202027; }
 .choices {
   flex: 1 1 0;
-  /* 색 두 줄과 효과 한 줄까지는 남긴다. 그보다 낮은 화면에서는 .screen이 스크롤된다. */
+  /* 색 두 줄과 효과 한 줄까지는 남긴다. 폭이 아주 좁으면 색이 세 줄이 된다. 그보다 낮은 화면에서는 .screen이 스크롤된다. */
   min-height: 164px;
   overflow-y: auto;
   overscroll-behavior: contain;

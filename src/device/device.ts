@@ -28,7 +28,10 @@ export const canRecall = () => Boolean(navigator.bluetooth?.getDevices);
  */
 export type Link = 'off' | 'connecting' | 'retrying' | 'on' | 'lost';
 
-/** 같은 기기를 두 Device가 잇달아 쓸 수 있다. 마지막에 연결을 시도한 쪽만 끊을 수 있게 기억한다. */
+/**
+ * 같은 기기를 두 Device가 잇달아 쓸 수 있다. 앞의 Device가 정리하면서 뒤의 연결을 끊지 않게, 지금 쓰는 쪽을 기억한다.
+ * 손을 놓으면 지운다. 쓰는 쪽이 없는데 늦게 붙은 연결은 누구든 끊어야 다른 앱이 연결할 수 있다.
+ */
 const owners = new WeakMap<BluetoothRemoteGATTServer, Device>();
 
 /** 바꾸려고 고른 기기가 지금 쓰는 기기일 때 던진다. */
@@ -40,7 +43,7 @@ type Choice = {
   except?: string | null;
   /** 지금 쓰는 기기의 id. 이것을 고르면 SameDevice를 던진다. */
   current?: string | null;
-  /** 같은 기기의 앞 연결이 늦게 끊기며 새 연결까지 끊지 않게, 이것을 기다린 뒤에 연결한다. */
+  /** 같은 기기의 앞 연결이 보내는 마지막 명령이 새 명령과 섞이지 않게, 이것을 기다린 뒤에 연결한다. */
   ready: Promise<unknown>;
 };
 
@@ -268,9 +271,12 @@ export class Device {
     if (gatt) this.#hangUp(gatt);
   }
 
-  /** 다른 Device가 이어서 쓰고 있지 않을 때만 끊는다. */
+  /** 다른 Device가 이어서 쓰고 있지 않으면 끊는다. */
   #hangUp(gatt: BluetoothRemoteGATTServer) {
-    if (owners.get(gatt) === this) gatt.disconnect();
+    const owner = owners.get(gatt);
+    if (owner && owner !== this) return;
+    owners.delete(gatt);
+    gatt.disconnect();
   }
 
   #setLink(link: Link) {
