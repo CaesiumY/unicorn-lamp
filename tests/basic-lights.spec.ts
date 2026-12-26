@@ -45,7 +45,7 @@ for (const [list, lights] of Object.entries(LIGHTS)) {
     await openConnected(page);
     await page.getByRole('tab', { name: list }).click();
     const panel = page.getByRole('tabpanel', { name: list });
-    await expect(panel.getByRole('button')).toHaveText(lights.map(([name]) => name));
+    await expect(panel.locator('.light')).toHaveText(lights.map(([name]) => name));
     await expect(panel.getByText('16개')).toBeVisible();
     for (const [name, look] of lights) {
       await body.forget();

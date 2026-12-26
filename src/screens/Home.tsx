@@ -8,9 +8,9 @@ import { openScreen } from './navigation.ts';
 
 const LISTS = Object.entries(BASIC_LIGHTS);
 
-type Props = { light: Light | null; on: boolean; sweeping: boolean; standOn: boolean };
+type Props = { light: Light | null; on: boolean; sweeping: boolean; playing: boolean; standOn: boolean };
 
-export function Home({ light, on, sweeping, standOn }: Props) {
+export function Home({ light, on, sweeping, playing, standOn }: Props) {
   return (
     <main className="screen">
       <div className="top">
@@ -41,7 +41,10 @@ export function Home({ light, on, sweeping, standOn }: Props) {
         </Tabs.List>
         {LISTS.map(([name, lights]) => (
           <Tabs.Panel key={name} value={name} className="panel">
-            <p className="count">{lights.length}개</p>
+            <div className="count">
+              <p>{lights.length}개</p>
+              <PlayButton lights={lights} playing={playing} />
+            </div>
             <div className="list">
               {lights.map((item) => <LightRow key={item.name} light={item} on={on && item.name === light?.name} />)}
             </div>
@@ -49,6 +52,19 @@ export function Home({ light, on, sweeping, standOn }: Props) {
         ))}
       </Tabs.Root>
     </main>
+  );
+}
+
+function PlayButton({ lights, playing }: { lights: BasicLight[]; playing: boolean }) {
+  return (
+    <Button className="play" onClick={() => (playing ? remote.stopPlaying() : remote.play(lights))}>
+      <span>
+        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+          <path d={playing ? 'M2.5 2.5h7v7h-7z' : 'M3 1.8v8.4L10 6z'} />
+        </svg>
+        {playing ? '멈추기' : '이어서 재생'}
+      </span>
+    </Button>
   );
 }
 
