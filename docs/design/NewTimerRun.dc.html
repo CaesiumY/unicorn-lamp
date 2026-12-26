@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>타이머가 가는 동안</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+html{-webkit-tap-highlight-color:transparent}
+body{margin:0;word-break:keep-all;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.bright{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.bright:focus-visible~.ring{box-shadow:inset 0 0 0 3px #fff}
+.list{scrollbar-width:none}
+.list::-webkit-scrollbar{display:none}
+@keyframes breathe{50%{opacity:.35}}
+@keyframes flow{to{background-position:200% 0}}
+@keyframes stack{from{clip-path:inset(0 100% 0 0)}85%,to{clip-path:inset(0 0 0 0)}}
+@keyframes comet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes spread{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
+@keyframes boot{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+@keyframes awaken{from{background-color:#FF2338}to{background-color:#2BD964}}
+@keyframes chase{from{transform:translateX(-100%)}to{transform:translateX(560%)}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.15}}
+@keyframes curtain{from{clip-path:inset(0 50%)}80%,to{clip-path:inset(0)}}
+.pace{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:44px;margin:0;background:none;touch-action:pan-y}
+.pace::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4D4D59}
+.pace::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:13px;background:#fff}
+.pace:focus-visible,.title:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
+.pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pick:focus-visible~span{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}button:active{transform:none}.slide{transition-property:opacity!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #000000">
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: #17171C; color: #FFFFFF; font-family: 'Noto Sans KR', sans-serif; font-size: 16px; visibility: {{ picking }}">
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: -4px"><button aria-label="뒤로" style="width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button><p style="margin: 0; font-size: 17px; font-weight: 600">타이머</p></div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 28px">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px"><button onClick="{{ less }}" aria-label="5분 줄이기" style="width: 64px; height: 64px; padding: 0; border-radius: 32px; background: #2C2C35; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 11h14"></path></svg></button><h1 aria-live="polite" style="margin: 0; font-size: 56px; font-weight: 700; line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums">{{ minutes }}분</h1><button onClick="{{ more }}" aria-label="5분 늘리기" style="width: 64px; height: 64px; padding: 0; border-radius: 32px; background: #2C2C35; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M11 4v14M4 11h14"></path></svg></button></div>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px"><sc-for list="{{ choices }}" as="c" hint-placeholder-count="4"><button onClick="{{ c.pick }}" aria-pressed="{{ c.on }}" style="height: 52px; padding: 0; border-radius: 26px; background: {{ c.fill }}; color: {{ c.ink }}; font-size: 16px; font-weight: 600">{{ c.name }}</button></sc-for></div>
+<p style="margin: 0; text-align: center; font-size: 17px; color: #C3C3C6; font-variant-numeric: tabular-nums">{{ endText }}</p>
+</div>
+<button onClick="{{ start }}" style="width: 100%; min-height: 60px; flex-shrink: 0; border-radius: 28px; background: #FFFFFF; color: #17171C; font-size: 18px; font-weight: 700">시작</button>
+</div>
+<div style="position: absolute; inset: 0; box-sizing: border-box; padding: 12px 16px 16px; display: flex; flex-direction: column; background: #000000; color: #9C9CA6; font-family: 'Noto Sans KR', sans-serif; opacity: {{ running }}; visibility: {{ runShow }}; transition: opacity 240ms ease">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><p role="timer" style="margin: 0; font-size: {{ leftSize }}; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; font-variant-numeric: tabular-nums">{{ left }}</p><p style="margin: 0; font-size: 17px; font-variant-numeric: tabular-nums">{{ runText }}</p></div>
+<div style="display: flex; gap: 8px"><button style="flex: 1; height: 56px; border-radius: 28px; background: #17171C; font-size: 16px; font-weight: 600">조명 바꾸기</button><button onClick="{{ cancel }}" style="display: {{ canStop }}; flex: 1; height: 56px; border-radius: 28px; background: #17171C; font-size: 16px; font-weight: 600">타이머 취소</button></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const START = true;
+const clock = (t) => { const d = new Date(t), h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시 ${d.getMinutes()}분`; };
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { minutes: 30, end: START ? Date.now() + 30 * 60000 : 0, now: Date.now() }; }
+  componentDidMount() { this.timer = setInterval(() => this.setState({ now: Date.now() }), 1000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const { minutes, end, now } = this.state, left = Math.max(0, Math.ceil((end - now) / 1000)), done = end > 0 && left === 0;
+    const set = (m) => this.setState({ minutes: Math.max(5, Math.min(240, m)) });
+    const h = Math.floor(left / 3600), two = (n) => String(n).padStart(2, '0');
+    return {
+      minutes, less: () => set(minutes - 5), more: () => set(minutes + 5), endText: `${clock(now + minutes * 60000)}에 불이 꺼져요`,
+      choices: [[15, '15분'], [30, '30분'], [60, '1시간'], [120, '2시간']].map(([m, name]) => ({ name, on: m === minutes, fill: m === minutes ? '#FFFFFF' : '#202027', ink: m === minutes ? '#17171C' : '#FFFFFF', pick: () => set(m) })),
+      start: () => this.setState({ end: Date.now() + minutes * 60000, now: Date.now() }), cancel: () => this.setState({ end: 0 }),
+      picking: end ? 'hidden' : 'visible', running: end ? 1 : 0, runShow: end ? 'visible' : 'hidden', canStop: done ? 'none' : 'block', leftSize: done ? '30px' : '72px',
+      left: done ? '불을 껐어요' : `${h ? h + ':' : ''}${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`, runText: done ? '' : left <= 10 ? '서서히 꺼지는 중' : `${clock(end)}에 불이 꺼져요`,
+    };
+  }
+}
+</script>
+</body>
+</html>

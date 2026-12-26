@@ -1,0 +1,16 @@
+<!doctype html><title>화면 원본 보기</title><meta charset=utf-8><meta name=viewport content="width=device-width"><style>#row{display:flex;gap:20px;}iframe{border:0;width:390px;height:844px;flex-shrink:0}body{margin:0}</style><div id=row></div>
+<script>
+const one=new URLSearchParams(location.search).get('f');
+if(!one){(new URLSearchParams(location.search).get('s')||'NewHome,NewMake,NewEdit,NewTimer,NewTimerRun,NewSettings,NewFirst,NewLost,NewBase,NewFail').split(',').forEach(f=>{const i=document.createElement('iframe');i.src='?f='+f+location.hash;row.append(i)})}
+else fetch(one+'.dc.html').then(r=>r.text()).then(src=>{
+ const helmet=src.match(/<helmet>([\s\S]*?)<\/helmet>/)[1], tpl=src.match(/<\/helmet>([\s\S]*?)<\/x-dc>/)[1], js=src.match(/data-dc-script[^>]*>([\s\S]*?)<\/script>/)[1];
+ document.head.insertAdjacentHTML('beforeend',helmet);
+ window.DCLogic=class{constructor(p){this.props=p}setState(s){Object.assign(this.state,typeof s==='function'?s(this.state):s);draw()}};
+ const C=new Function(js+';return Component')(); const c=new C({firstRun:location.hash==='#first'}); window.c=c; Object.assign(c.state,JSON.parse(new URLSearchParams(location.search).get('st')||'{}')); let fns;
+ const get=(o,k)=>k.split('.').reduce((a,b)=>a?.[b],o);
+ const fill=(t,v)=>t.replace(/ref="{{ (\w+) }}"/g,'data-ref="$1"').replace(/on(Click|Change|PointerDown|PointerMove|PointerUp|PointerCancel)="{{ ([\w.]+) }}"/g,(_,e,k)=>{fns.push(get(v,k));return `data-${e.toLowerCase()}="${fns.length-1}"`}).replace(/{{ ([\w.]+) }}/g,(m,k)=>{const x=get(v,k);if(x===undefined)console.error('missing',k);return x});
+ function sync(a,b){if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}if(b.attributes)for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);while(a.childNodes.length>b.childNodes.length)a.lastChild.remove();[...b.childNodes].forEach((n,i)=>a.childNodes[i]?sync(a.childNodes[i],n):a.append(n.cloneNode(true)))}
+ function draw(){fns=[];const v=c.renderVals();const h=tpl.replace(/<sc-for list="{{ (\w+) }}" as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g,(_,l,a,b)=>v[l].map(i=>fill(b,{...v,[a]:i})).join(''));
+  const t=document.createElement('div');t.innerHTML=fill(h,v);if(!row.children.length)row.innerHTML=t.innerHTML;else sync(row,t);row.querySelectorAll('[data-click]').forEach(e=>e.onclick=fns[e.dataset.click]);row.querySelectorAll('[data-change]').forEach(e=>e.oninput=fns[e.dataset.change]);['pointerdown','pointermove','pointerup'].forEach(t=>row.querySelectorAll('[data-'+t+']').forEach(e=>e['on'+t]=fns[e.dataset[t]]))}
+ const lib=[...src.matchAll(/<script src="([^"]*(?:three|_blob)[^"]*)"/g)].length; const go=()=>{draw();row.querySelectorAll('[data-ref]').forEach(e=>c.renderVals()[e.dataset.ref](e));c.componentDidMount&&c.componentDidMount()}; if(lib){const s=document.createElement('script');s.src='lib/three.min.js';s.onload=go;document.head.append(s)}else go()});
+</script>

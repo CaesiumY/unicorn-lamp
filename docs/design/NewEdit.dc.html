@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>조명 고치기</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+html{-webkit-tap-highlight-color:transparent}
+body{margin:0;word-break:keep-all;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid #fff;outline-offset:-3px}
+.bright{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;pointer-events:none}
+.bright:focus-visible~.ring{box-shadow:inset 0 0 0 3px #fff}
+.list{scrollbar-width:none}
+.list::-webkit-scrollbar{display:none}
+@keyframes breathe{50%{opacity:.35}}
+@keyframes flow{to{background-position:200% 0}}
+@keyframes stack{from{clip-path:inset(0 100% 0 0)}85%,to{clip-path:inset(0 0 0 0)}}
+@keyframes comet{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@keyframes spread{from{clip-path:inset(0 50%)}to{clip-path:inset(0)}}
+@keyframes boot{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0)}}
+@keyframes awaken{from{background-color:#FF2338}to{background-color:#2BD964}}
+@keyframes chase{from{transform:translateX(-100%)}to{transform:translateX(560%)}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.15}}
+@keyframes curtain{from{clip-path:inset(0 50%)}80%,to{clip-path:inset(0)}}
+.pace{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:44px;margin:0;background:none;touch-action:pan-y}
+.pace::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#4D4D59}
+.pace::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:13px;background:#fff}
+.pace:focus-visible,.title:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:12px}
+.pick{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pick:focus-visible~span{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}button:active{transform:none}.slide{transition-property:opacity!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; background: #17171C; color: #FFFFFF; font-family: 'Noto Sans KR', sans-serif; font-size: 16px">
+<div style="flex-shrink: 0; display: flex; align-items: center; gap: 4px; margin-left: -4px"><button aria-label="뒤로" style="width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button><p style="margin: 0; font-size: 17px; font-weight: 600">조명 고치기</p><span style="flex: 1"></span><button aria-label="목록에서 위로" style="width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M5 9l5-5 5 5"></path></svg></button><button aria-label="목록에서 아래로" style="width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4v12M5 11l5 5 5-5"></path></svg></button><button style="height: 44px; padding: 0 8px; background: none; font-size: 15px; font-weight: 600; color: #FF8A93">삭제</button></div>
+<div style="flex-shrink: 0; padding: 0 8px"><input class="title" aria-label="조명 이름" maxlength="20" value="{{ name }}" onChange="{{ rename }}" style="width: 100%; box-sizing: border-box; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 30px; font-weight: 700; line-height: 1.3; letter-spacing: -.02em; text-overflow: ellipsis"><p style="margin: 2px 0 0; font-size: 17px; line-height: 1.4; color: #C3C3C6; font-variant-numeric: tabular-nums">{{ brightText }}</p></div>
+<div onPointerDown="{{ grab }}" onPointerMove="{{ drag }}" onPointerUp="{{ drop }}" onPointerCancel="{{ drop }}" style="position: relative; flex: 0 0 132px; border-radius: 32px; background: #202027; overflow: hidden; touch-action: pan-y; cursor: ew-resize">
+<div class="slide" aria-hidden="true" style="position: absolute; inset: 0; opacity: {{ fillOn }}; clip-path: {{ fillCut }}; transition: {{ fillEase }}">
+<sc-for list="{{ now }}" as="item" hint-placeholder-count="1"><div style="position: absolute; inset: 0; overflow: hidden; background: {{ item.under }}; opacity: {{ item.show }}; transition: opacity 200ms ease"><div style="position: absolute; top: 0; bottom: 0; left: 0; width: {{ item.width }}; background: {{ item.bg }}; animation: {{ item.anim }}"></div><div style="position: absolute; inset: 0; background: {{ item.lines }}"></div></div></sc-for>
+</div>
+<input class="bright" aria-label="밝기" type="range" min="1" max="100" value="{{ bright }}" onChange="{{ setBright }}">
+<div class="slide" aria-hidden="true" style="position: absolute; top: 0; bottom: 0; left: 14px; right: 20px; pointer-events: none; opacity: {{ gripOn }}; transform: {{ gripAt }}; transition: {{ gripEase }}"><div style="position: absolute; top: 50%; left: 0; width: 6px; height: 56px; margin-top: -28px; border-radius: 3px; background: #FFFFFF; box-shadow: 0 0 0 3px #17171C"></div></div>
+<div class="ring" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 32px; pointer-events: none"></div>
+</div>
+<div role="group" aria-label="조명 종류" style="flex-shrink: 0; display: flex; padding: 4px; border-radius: 26px; background: #202027"><sc-for list="{{ kinds }}" as="tab" hint-placeholder-count="3"><button onClick="{{ tab.pick }}" aria-pressed="{{ tab.on }}" style="flex: 1; height: 44px; padding: 0; border-radius: 22px; background: {{ tab.fill }}; color: {{ tab.ink }}; font-size: 15px; font-weight: 600">{{ tab.name }}</button></sc-for></div>
+<section class="list" style="flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px; border-radius: 28px; background: #202027">
+<div style="display: {{ oneColor }}"><div style="display: grid; grid-template-columns: repeat(7, 1fr)"><sc-for list="{{ colors }}" as="c" hint-placeholder-count="13"><button onClick="{{ c.pick }}" aria-label="{{ c.name }}" aria-pressed="{{ c.on }}" style="height: 48px; padding: 0; display: grid; place-items: center; background: none"><span style="width: 32px; height: 32px; border-radius: 16px; background: {{ c.hex }}; box-shadow: {{ c.ring }}"></span></button></sc-for><div style="position: relative; height: 48px; display: grid; place-items: center"><input class="pick" type="color" aria-label="직접 고르기" value="{{ hex }}" onChange="{{ custom }}"><span style="width: 32px; height: 32px; border-radius: 16px; background: conic-gradient(#FF2338,#FFB300,#2BD964,#19C8F0,#2B5BFF,#B13BFF,#FF2338); box-shadow: {{ customRing }}; pointer-events: none"></span></div></div>
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px"><sc-for list="{{ effects }}" as="e" hint-placeholder-count="9"><button onClick="{{ e.pick }}" aria-pressed="{{ e.on }}" style="height: 46px; padding: 0; border-radius: 20px; background: {{ e.fill }}; color: {{ e.ink }}; font-size: 15px; font-weight: 600">{{ e.name }}</button></sc-for></div></div>
+<div><sc-for list="{{ ready }}" as="r" hint-placeholder-count="0"><button onClick="{{ r.pick }}" aria-pressed="{{ r.on }}" style="width: 100%; height: 54px; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-radius: 20px; background: {{ r.fill }}; text-align: left; font-size: 17px; font-weight: 500"><span style="flex-shrink: 0; width: 34px; height: 34px; border-radius: 17px; background: {{ r.dot }}"></span>{{ r.name }}</button></sc-for></div>
+<div style="display: {{ moving }}; align-items: center; gap: 16px; margin-top: 8px; padding: 0 8px"><span style="font-size: 15px; font-weight: 600">속도</span><input class="pace" type="range" aria-label="속도" min="1" max="100" value="{{ pace }}" onChange="{{ setPace }}"><button onClick="{{ flip }}" aria-pressed="{{ flipped }}" style="flex-shrink: 0; height: 44px; padding: 0 14px; border-radius: 20px; background: {{ flipFill }}; color: {{ flipInk }}; font-size: 15px; font-weight: 600">반대로</button></div>
+<div style="margin-top: 10px"><div role="group" aria-label="어디에 켤까요" style="flex-shrink: 0; display: flex; padding: 4px; border-radius: 26px; background: #17171C"><sc-for list="{{ targets }}" as="tab" hint-placeholder-count="3"><button onClick="{{ tab.pick }}" aria-pressed="{{ tab.on }}" style="flex: 1; height: 44px; padding: 0; border-radius: 22px; background: {{ tab.fill }}; color: {{ tab.ink }}; font-size: 15px; font-weight: 600">{{ tab.name }}</button></sc-for></div></div>
+</section>
+<button onClick="{{ save }}" style="width: 100%; min-height: 60px; flex-shrink: 0; border-radius: 28px; background: #FFFFFF; color: #17171C; font-size: 18px; font-weight: 700">{{ saveText }}</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+const RAINBOW = 'linear-gradient(90deg,#FF2338,#FFB300,#2BD964,#19C8F0,#2B5BFF,#B13BFF,#FF2338)';
+const solid = (name, c) => ({ name, under: c, bg: c, dot: c, time: 4000 });
+const breathing = (name, c, deep) => ({ name, under: '#17171C', bg: c, move: 'breathe 4s ease-in-out infinite', dot: `radial-gradient(circle, ${c} 30%, ${deep} 78%)`, time: 4000 });
+const flow = (name, c, deep) => ({ name, under: c, bg: `linear-gradient(90deg, ${c}, ${deep}, ${c}) 0 0 / 200% 100%`, move: 'flow 4s linear infinite', dot: `linear-gradient(90deg, ${c}, ${deep})`, time: 4000 });
+const rainbow = (name) => ({ name, under: '#FF2338', bg: `${RAINBOW} 0 0 / 200% 100%`, move: 'flow 8s linear infinite', dot: 'conic-gradient(#FF2338,#FFB300,#2BD964,#19C8F0,#2B5BFF,#B13BFF,#FF2338)', time: 8000 });
+const stack = (name, c, deep) => ({ name, under: deep, bg: c, move: 'stack 4s steps(8) infinite', lines: `repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 3px), ${deep} calc(12.5% - 3px) 12.5%)`, dot: `linear-gradient(90deg, ${c} 27%, ${deep} 27% 34%, ${c} 34% 61%, ${deep} 61%)`, time: 4000 });
+const comet = (name, c, deep) => ({ name, under: deep, bg: `linear-gradient(90deg, transparent, ${c} 82%, #FFFFFF)`, width: '40%', move: 'comet 2.4s linear infinite', dot: `linear-gradient(90deg, ${deep} 8%, ${c} 66%, #FFFFFF 78%, ${deep} 79%)`, time: 4800 });
+// 노랑과 주황은 실물에서 초록이 강해 보여, 보낼 때만 초록을 줄인다. 화면 색은 그대로 둔다.
+const COLORS = [['화이트', '#FFFFFF'], ['웜 화이트', '#FFD9A8'], ['레드', '#FF2338'], ['오렌지', '#FF7A1A'], ['옐로', '#FFD02B'], ['라임', '#9BEB34'], ['그린', '#2BD964'], ['민트', '#2EE6A6'], ['시안', '#25C4F5'], ['블루', '#2B5BFF'], ['바이올렛', '#A44BFF'], ['마젠타', '#F03BE0'], ['핑크', '#FF6FA8']];
+const dark = (hex) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.24).toString(16).padStart(2, '0')).join('');
+const EFFECTS = {
+  솔리드: solid, 브리딩: (n, c) => breathing(n, c, dark(c)),
+  스트로브: (n, c) => ({ name: n, under: '#17171C', bg: c, move: 'blink 1.4s linear infinite', dot: `linear-gradient(90deg, ${c} 50%, ${dark(c)} 50%)` }),
+  코멧: (n, c) => comet(n, c, dark(c)), 플로우: (n, c) => flow(n, c, dark(c)), 스택: (n, c) => stack(n, c, dark(c)),
+  마퀴: (n, c) => ({ name: n, under: dark(c), bg: `repeating-linear-gradient(90deg, ${c} 0 12.5%, ${dark(c)} 12.5% 25%) 0 0 / 200% 100%`, move: 'flow 8s linear infinite', dot: `repeating-linear-gradient(90deg, ${c} 0 25%, ${dark(c)} 25% 50%)` }),
+  체이스: (n, c) => ({ name: n, under: dark(c), bg: c, width: '18%', move: 'chase 2s linear infinite', dot: `linear-gradient(90deg, ${dark(c)} 40%, ${c} 40% 62%, ${dark(c)} 62%)` }),
+  커튼: (n, c) => ({ name: n, under: dark(c), bg: c, move: 'curtain 3s ease-in-out infinite', dot: `linear-gradient(90deg, ${dark(c)} 24%, ${c} 24% 76%, ${dark(c)} 76%)` }),
+};
+const many = (name, list, move = 'flow 8s linear infinite') => ({ name, under: list[0], bg: `linear-gradient(90deg, ${[...list, list[0]].join(', ')}) 0 0 / 200% 100%`, move, dot: `conic-gradient(${[...list, list[0]].join(', ')})` });
+const ALL = ['#FF2338', '#FFB300', '#2BD964', '#19C8F0', '#2B5BFF', '#B13BFF'], RGB = ['#FF2338', '#2BD964', '#2B5BFF'], VIOLET = ['#A44BFF', '#2B5BFF', '#FF6FA8'], GOLD = ['#FFD02B', '#25C4F5', '#A44BFF'];
+const MANY = [many('레인보우 페이드', ALL), many('레인보우 시머', ALL), many('레인보우 스트로브', ALL, 'blink 1.4s linear infinite'), many('레인보우 점프', ALL, 'flow 8s steps(6) infinite'), many('레인보우 스파클', ALL),
+  many('트라이컬러 체이스', RGB), many('트라이컬러 퍼플', VIOLET), many('트라이컬러 옐로', GOLD), many('트라이컬러 페이드', RGB), many('트라이컬러 크로스', VIOLET), many('트라이컬러 스트로브', RGB, 'blink 1.4s linear infinite'), many('트라이컬러 플래시', VIOLET, 'blink 1.4s linear infinite'), many('트라이컬러 레드', RGB), many('트라이컬러 시안', GOLD)];
+// 레드, 그린, 블루, 옐로, 투톤, 일렉트로는 켤 때 점점 차오르는 기본 조명이다.
+const rise = (light) => ({ ...light, move: 'stack 1.6s linear 1' });
+const mixed = (color, effect) => EFFECTS[effect](`${color} ${effect}`, COLORS.find(([name]) => name === color)[1]);
+const ONE = [mixed('블루', '브리딩'), mixed('화이트', '솔리드'), mixed('레드', '플로우'), mixed('그린', '브리딩'), mixed('시안', '스택'), mixed('바이올렛', '코멧'), rise(solid('레드', '#FF2338')), rise(solid('그린', '#2BD964')), rise(solid('블루', '#2B5BFF')), rise(solid('옐로', '#FFD02B')),
+  mixed('레드', '브리딩'), mixed('웜 화이트', '솔리드'), mixed('핑크', '커튼'), mixed('오렌지', '마퀴'), mixed('민트', '체이스'), mixed('블루', '스트로브')];
+const MORE = [...MANY, rise(many('투톤', ['#FF2338', '#2BD964'])), rise(many('일렉트로', ALL))];
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { kind: '한 가지 색', hex: '#A44BFF', color: '바이올렛', effect: '브리딩', many: 0, bright: 80, pace: 50, back: false, target: '함께', typed: '자기 전', saved: false, held: false }; }
+  componentWillUnmount() { clearTimeout(this.timer); }
+  renderVals() {
+    const s = this.state, { bright, held } = s, on = true, one = s.kind === '한 가지 색';
+    const at = (bright - 1) / 99, ease = '240ms cubic-bezier(.23,1,.32,1)';
+    const auto = one ? `${s.color} ${s.effect}` : MANY[s.many].name;
+    const light = one ? EFFECTS[s.effect](auto, s.hex) : MANY[s.many];
+    const chosen = (yes) => ({ on: yes, fill: yes ? '#FFFFFF' : '#2C2C35', ink: yes ? '#17171C' : '#FFFFFF' });
+    const tabs = (key, names) => names.map((name) => ({ name, on: s[key] === name, fill: s[key] === name ? '#2C2C35' : 'transparent', ink: s[key] === name ? '#FFFFFF' : '#C3C3C6', pick: () => this.setState({ [key]: name }) }));
+    const list = one ? [] : MANY, key = 'many';
+    const speed = `${(1.8 - s.pace / 100 * 1.6).toFixed(2)}`;
+    const move = (light.move ?? 'none').replace(/([\d.]+)s/, (_, n) => `${Math.max(1, n * speed).toFixed(2)}s`) + (s.back && light.move ? ' reverse' : '');
+    return {
+      name: s.typed ?? auto, rename: (e) => this.setState({ typed: e.target.value }), bright, brightText: `밝기 ${bright}%`,
+      now: [{ under: light.under, bg: light.bg, width: light.width ?? '100%', lines: light.lines ?? 'none', anim: move, show: 1 }],
+      kinds: tabs('kind', ['한 가지 색', '여러 색']), targets: tabs('target', ['함께', '본체만', '베이스만']),
+      oneColor: one ? 'block' : 'none', moving: one && s.effect === '솔리드' ? 'none' : 'flex', hex: s.hex,
+      colors: COLORS.map(([name, hex]) => ({ name, hex, on: s.color === name, ring: s.color === name ? '0 0 0 3px #202027, 0 0 0 6px #FFFFFF' : 'none', pick: () => this.setState({ color: name, hex }) })),
+      custom: (e) => this.setState({ color: '내 색', hex: e.target.value }), customRing: s.color === '내 색' ? '0 0 0 3px #202027, 0 0 0 6px #FFFFFF' : 'none',
+      effects: Object.keys(EFFECTS).map((name) => ({ name, ...chosen(s.effect === name), pick: () => this.setState({ effect: name }) })),
+      ready: list.map((l, i) => ({ name: l.name, dot: l.dot, on: s[key] === i, fill: s[key] === i ? '#2C2C35' : 'transparent', pick: () => this.setState({ [key]: i }) })),
+      pace: s.pace, setPace: (e) => this.setState({ pace: Number(e.target.value) }),
+      flip: () => this.setState({ back: !s.back }), flipped: s.back, flipFill: s.back ? '#FFFFFF' : '#2C2C35', flipInk: s.back ? '#17171C' : '#FFFFFF',
+      save: () => { clearTimeout(this.timer); this.setState({ saved: true }); this.timer = setTimeout(() => this.setState({ saved: false }), 1600); }, saveText: s.saved ? '저장했어요' : '저장',
+      fillOn: 0.55 + 0.45 * bright / 100, fillCut: `inset(0 calc((100% - 34px) * ${(1 - at).toFixed(4)}) 0 0 round 32px)`,
+      fillEase: held ? 'opacity 200ms ease' : `clip-path ${ease}, opacity 200ms ease`,
+      gripOn: 1, gripAt: `translateX(${(at * 100).toFixed(2)}%)`, gripEase: held ? 'opacity 200ms ease' : `transform ${ease}, opacity 200ms ease`,
+      setBright: (e) => this.setState({ bright: Number(e.target.value) }),
+      grab: (e) => {
+        if (!on || this.from) return;
+        this.from = { id: e.pointerId, x: e.clientX, bright, width: e.currentTarget.offsetWidth - 34, moving: false };
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+      },
+      drag: (e) => {
+        const f = this.from; if (!f || e.pointerId !== f.id) return;
+        let dx = e.clientX - f.x;
+        if (!f.moving) { if (Math.abs(dx) < 8) return; f.moving = true; f.x += Math.sign(dx) * 8; dx = e.clientX - f.x; }
+        this.setState({ held: true, bright: Math.round(Math.max(1, Math.min(100, f.bright + dx / f.width * 99))) });
+      },
+      drop: (e) => { if (this.from && e.pointerId === this.from.id) { this.from = null; this.setState({ held: false }); } },
+    };
+  }
+}
+</script>
+</body>
+</html>
