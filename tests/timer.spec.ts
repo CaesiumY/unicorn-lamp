@@ -359,6 +359,10 @@ test.describe('끝나는 순간 끊겨 있으면', () => {
     await press(page, '기기 2 연결 끊기');
     await page.clock.runFor(61_000);
     await expect(ended(page)).toHaveText('불을 끄지 못했어요');
+    // 다시 끄기를 누르면 연결부터 해서 끈다.
+    await press(page, '다시 끄기');
+    await page.clock.runFor(1000);
+    await expect(ended(page)).toHaveText('불을 껐어요');
   });
 });
 

@@ -236,3 +236,18 @@ test('하나뿐인 기기가 도중에 끊겼다가 다시 연결되면 마지�
   await page.clock.runFor(5000);
   expect((await body.commands()).slice(1)).toEqual([NTD_FINAL]);
 });
+
+test('재생 중인 연출 도중에 다시 적용하면, 그 기기에는 LED를 하나씩 바꾸는 명령을 더 보내지 않는다', async ({ page, body }) => {
+  await openShows(page);
+  await press(page, '이어서 재생');
+  await page.clock.runFor(700);
+  await body.set({ rejects: true });
+  await page.clock.runFor(100);
+  await body.set({ rejects: false });
+  await body.forget();
+  await press(page, '다시 적용');
+  await page.clock.runFor(1000);
+  const commands = await body.commands();
+  expect(commands).toContain(NTD_FINAL);
+  expect(commands.slice(commands.indexOf(NTD_FINAL)).filter((hex) => hex.startsWith('55 AA 07'))).toEqual([]);
+});

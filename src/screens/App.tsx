@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { canUseBluetooth } from '../device/device.ts';
 import { remote } from '../remote.ts';
 import { First } from './First.tsx';
@@ -18,6 +18,8 @@ export function App() {
   const making = on || draft !== null;
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
+  // 화면에서 알린 말이 다음 화면까지 따라가지 않게 한다.
+  useEffect(() => remote.clearNotices, [screen]);
   if (!canUseBluetooth()) {
     return <Notice title="이 브라우저에서는 쓸 수 없어요" help="안드로이드 휴대폰의 Chrome에서 열어 주세요" />;
   }

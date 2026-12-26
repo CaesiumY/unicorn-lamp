@@ -1,21 +1,17 @@
 import { Button } from '@base-ui/react/button';
-import { useEffect } from 'react';
 import { canRecall, type Link } from '../device/device.ts';
 import { AutoConnect } from './AutoConnect.tsx';
 import { BackButton } from './BackButton.tsx';
 import { Backup } from './Backup.tsx';
+import { PICKING_TEXT } from './picking.ts';
 import { remote, type Gadget, type Picking } from '../remote.ts';
 
 const STATE_TEXT: Record<Link, string> = {
   on: '연결됨', connecting: '연결하는 중', retrying: '다시 연결하는 중', off: '연결 안 됨', lost: '연결 안 됨',
 };
 
-const PICKING_TEXT: Record<Picking, string> = { connecting: '', failed: '연결하지 못했어요', already: '이미 연결한 기기예요' };
-
 export function Settings({ gadgets, picking }: { gadgets: Gadget[]; picking: Picking | null }) {
   const adding = picking === 'connecting';
-  // 여기서 알린 말이 다음에 설정을 열 때까지 남지 않게 한다.
-  useEffect(() => remote.clearNotices, []);
   return (
     <main className="screen">
       <div className="bar">

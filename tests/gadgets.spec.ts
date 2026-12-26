@@ -303,3 +303,133 @@ test.describe('다시 열었을 때', () => {
     });
   }
 });
+
+test('첫 화면에서 연결한 결과도 그 자리에서 알리고, 설정까지 따라가지 않는다', async ({ page, stand }) => {
+  await openBothConnected(page);
+  await page.goto('/');
+  await press(page, '연결하기');
+  await willPick(page, '본체');
+  await press(page, '연결하기');
+  await expect(page.getByRole('alert')).toContainText('이미 연결한 기기예요');
+  await stand.set({ refusals: 1 });
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await expect(page.getByRole('alert')).toContainText('연결하지 못했어요');
+  await press(page, '설정');
+  await expect(page.getByText(/이미 연결한|연결하지 못했어요/)).toHaveCount(0);
+});
+
+test('연결하지 못했다는 말은 연결되면 사라진다', async ({ page, body }) => {
+  await openConnected(page);
+  await page.clock.install();
+  await press(page, '설정');
+  await body.set({ hangs: true });
+  await body.drop();
+  await expect(row(page, 1)).toHaveText('다시 연결하는 중');
+  await body.set({ hangs: false, refusals: 1 });
+  await willPick(page, '본체');
+  await press(page, '기기 추가');
+  await expect(page.getByText('연결하지 못했어요')).toBeVisible();
+  await page.clock.runFor(70_000);
+  await expect(row(page, 1)).toHaveText('연결됨');
+  await expect(page.getByText('연결하지 못했어요')).toHaveCount(0);
+});
+
+test('직접 끊은 기기는 첫 화면에서 알리지 않고, 연결하기는 다른 기기를 고르게 한다', async ({ page, body, stand }) => {
+  await openBothConnected(page);
+  await press(page, '설정');
+  await press(page, '기기 2 연결 끊기');
+  await expect(row(page, 2)).toHaveText('연결 안 됨');
+  await press(page, '뒤로');
+  await expect(status(page)).toHaveText('기기 1개 연결됨');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
+  await press(page, '설정');
+  await press(page, '기기 2 연결');
+  await expect(row(page, 2)).toHaveText('연결됨');
+  await press(page, '뒤로');
+  await page.goto('/');
+  await press(page, '연결하기');
+  await expect(status(page)).toHaveText('기기 1개 연결됨');
+  await press(page, '설정');
+  await press(page, '기기 1 연결 끊기');
+  await expect(row(page, 1)).toHaveText('연결 안 됨');
+  await press(page, '뒤로');
+  await willPick(page, '베이스');
+  await press(page, '연결하기');
+  await expect(status(page)).toHaveText('기기 1개 연결됨');
+  expect((await stand.state()).connected).toBe(true);
+  expect((await body.state()).connected).toBe(false);
+});
+
+test('더하는 중에 앱을 닫으면, 연결해 보지 못한 기기는 기억하지 않는다', async ({ page, stand }) => {
+  await openConnected(page);
+  await press(page, '설정');
+  await stand.set({ hangs: true });
+  await press(page, '기기 추가');
+  await press(page, '기기 1 연결 끊기');
+  await expect(row(page, 1)).toHaveText('연결 안 됨');
+  // 다시 열어도 보던 설정이 보인다.
+  await page.reload();
+  await expect(title(page)).toHaveText('설정');
+  await expect(rows(page)).toHaveCount(1);
+});
+
+test.describe('이름이 같은 기기가 둘일 때', () => {
+  const names = { 본체: '632-같은 이름', 베이스: '632-같은 이름' };
+
+  test.describe('기기를 기억하는 휴대폰에서', () => {
+    test.use({ fake: { remembers: true, names } });
+    test('첫째를 지우고 다시 열면 남은 기기에만 연결한다', async ({ page, body, stand }) => {
+      await openBothConnected(page);
+      await press(page, '설정');
+      await press(page, '기기 1 연결 끊기');
+      await press(page, '기기 1 지우기');
+      await expect(rows(page)).toHaveCount(1);
+      await press(page, '뒤로');
+      await page.goto('/');
+      await expect(status(page)).toHaveText('연결됨');
+      expect(await stand.attempts()).toHaveLength(1);
+      expect(await body.attempts()).toEqual([]);
+    });
+  });
+
+  test.describe('자동 연결이 막힌 휴대폰에서', () => {
+    test.use({ fake: { names } });
+    test('둘째를 고르면 둘째 자리에 연결한다', async ({ page }) => {
+      await openBothConnected(page);
+      await page.goto('/');
+      await willPick(page, '베이스');
+      await press(page, '연결하기');
+      await expect(status(page)).toHaveText('기기 1개 연결됨');
+      await press(page, '설정');
+      await expect(row(page, 1)).toHaveText('연결 안 됨');
+      await expect(row(page, 2)).toHaveText('연결됨');
+    });
+
+    test('다른 기기를 더하려다 실패해도 쓰던 기기의 자리를 차지하지 않는다', async ({ page, stand }) => {
+      await openConnected(page);
+      await page.goto('/');
+      await press(page, '설정');
+      await stand.set({ refusals: 1 });
+      await willPick(page, '베이스');
+      await press(page, '기기 추가');
+      await expect(page.locator('.add-gadget').getByRole('status')).toHaveText('연결하지 못했어요');
+      await willPick(page, '본체');
+      await press(page, '기기 추가');
+      await expect(row(page, 1)).toHaveText('연결됨');
+      await expect(rows(page)).toHaveCount(1);
+    });
+  });
+});
+
+test.describe('첫 버전에서 직접 끊어 둔 기기는', () => {
+  test.use({ fake: { remembers: true, remembered: ['본체'] } });
+  test('옮긴 뒤에도 저절로 연결하지 않는다', async ({ page, body }) => {
+    await page.addInitScript(() => localStorage.setItem('gadgets', JSON.stringify({ body: { known: true, closed: true }, stand: { known: false, closed: false } })));
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: '연결하기' })).toBeVisible();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(await body.attempts()).toEqual([]);
+  });
+});

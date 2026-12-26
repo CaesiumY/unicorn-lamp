@@ -98,10 +98,11 @@ function follow(device: Device) {
   if (connected) {
     Object.assign(slot, { name: bluetooth.name ?? '', id: bluetooth.id, closed: false, isNew: false, seen: true });
     remember();
+    // 앞서 연결하지 못했다고 알린 말이 연결된 뒤에도 남지 않게 한다.
+    if (state.picking !== 'connecting') update({ picking: null });
   }
   publish();
   if (!connected) return;
-  performers.delete(slot);
   // 연결을 기다리던 연출이 있으면 마지막 모습으로 맞추는 대신 처음부터 보여 준다.
   if (!motion.release()) sync(slot);
   // 다 끄지 못했다고 알린 뒤에 연결되면 그제야 꺼지므로, 알린 말도 고친다.
@@ -135,6 +136,8 @@ const shownLight = () => (state.on || state.draft ? currentLight() : null);
 
 /** 그 기기를 앱의 지금 상태로 맞춘다. 연출은 되풀이하지 않고 마지막 모습으로 켠다. */
 function sync(slot: Slot) {
+  // 여기서 보내는 조명이 LED를 하나씩 바꿀 준비를 풀어서, 도는 연출에서는 뺀다.
+  performers.delete(slot);
   // 연출을 이어서 할 기기가 없으면, 화면도 마지막 모습으로 맞춘다.
   if (state.showing && performers.size === 0) update({ showing: 0 });
   const light = shownLight();
@@ -317,6 +320,13 @@ async function connect(slot: Slot) {
   publish();
 }
 
+/** 고르는 창은 한 번에 하나만 띄울 수 있어서, 바로 연결할 수 있는 기기가 하나도 없을 때만 띄운다. */
+async function connectSome(some: Slot[]) {
+  const allowed = some.filter(({ device }) => device);
+  if (allowed.length === 0) return remote.pick();
+  await Promise.all(allowed.map(connect));
+}
+
 const slotAt = (key: number) => slots.find((slot) => slot.key === key)!;
 
 /** 화면이 하는 요청은 모두 여기로 온다. 화면은 명령의 바이트를 모른다. */
@@ -367,6 +377,8 @@ export const remote = {
     }
     slot.device = device;
     const linked = await device.open();
+    // 이름만 같고 다른 기기일 수 있어서, 연결해 보지 못했으면 그 자리를 비워 둔다.
+    if (!linked && slot.id !== id) slot.device = null;
     if (slot.isNew) slots = slots.filter((each) => each !== slot);
     publish();
     update({ picking: linked ? null : 'failed' });
@@ -374,18 +386,13 @@ export const remote = {
 
   /** 써 온 기기를 모두 연결한다. 직접 끊은 기기는 그것밖에 없을 때만 연결한다. */
   async connectAll() {
-    const allowed = slots.filter(({ device }) => device);
-    if (allowed.length === 0) return remote.pick();
-    const open = allowed.filter(({ closed }) => !closed);
-    await Promise.all((open.length > 0 ? open : allowed).map(connect));
+    const open = slots.filter(({ closed }) => !closed);
+    await connectSome(open.length > 0 ? open : slots);
   },
 
   /** 하나는 연결되어 있을 때, 끊겨 있는 나머지를 연결한다. */
   async connectRest() {
-    const rest = slots.filter(({ link, closed }) => link !== 'on' && !closed);
-    const allowed = rest.filter(({ device }) => device);
-    if (allowed.length === 0) return remote.pick();
-    await Promise.all(allowed.map(connect));
+    await connectSome(slots.filter(({ link, closed }) => link !== 'on' && !closed));
   },
 
   connect: (key: number) => connect(slotAt(key)),
@@ -469,7 +476,7 @@ export const remote = {
 
   /** 타이머가 끄지 못한 불을 다시 끈다. */
   async retryTimerOff() {
-    // 모두 직접 끊었으면 연결부터 해야 끌 수 있다.
+    // 모두 직접 끊었거나 앱을 연 뒤로 연결된 적이 없으면 연결부터 해야 끌 수 있다.
     if (slots.every(({ closed, seen }) => closed || !seen)) await remote.connectAll();
     await timer.turnOff();
   },
