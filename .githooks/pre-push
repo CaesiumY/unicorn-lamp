@@ -1,0 +1,22 @@
+#!/bin/sh
+# 다른 작업 폴더(git worktree)에 열려 있는 브랜치로는 올리지 못하게 막는다.
+# 그 폴더의 세션과 같은 PR을 함께 고치면, 서로의 변경을 모른 채 작업하게 된다.
+
+here=$(git rev-parse --show-toplevel)
+
+while read -r _ _ remote_ref _; do
+  other=$(git worktree list --porcelain | while read -r key value; do
+    case $key in
+      worktree) folder=$value ;;
+      # 폴더를 지우고 기록만 남은 것은 넘긴다.
+      branch) if [ "$value" = "$remote_ref" ] && [ "$folder" != "$here" ] && [ -d "$folder" ]; then echo "$folder"; fi ;;
+    esac
+  done)
+  if [ -n "$other" ]; then
+    echo "멈춤: ${remote_ref#refs/heads/} 브랜치는 다른 작업 폴더에서 쓰고 있습니다." >&2
+    echo "  $other" >&2
+    echo "그 폴더의 세션에 변경을 맡기거나, 새 브랜치에서 PR을 따로 여세요." >&2
+    echo "사용자가 이 브랜치에 올리라고 허락했을 때만 git push --no-verify를 씁니다." >&2
+    exit 1
+  fi
+done
