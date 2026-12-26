@@ -3,6 +3,7 @@ import { BLACK, ledCommand, mainColor, paintCommands } from './light/leds.ts';
 import { changeCommands, lightCommand, type BasicLight, type Light, type SavedLight } from './light/light.ts';
 import { Motion } from './motion/motion.ts';
 import { sweep } from './motion/sweep.ts';
+import { readBackup, writeBackup } from './store/backup.ts';
 import { loadLastLight, saveLastLight } from './store/last-light.ts';
 import { loadPower, savePower } from './store/power.ts';
 import { loadSavedLights, storeSavedLights } from './store/saved-lights.ts';
@@ -209,5 +210,24 @@ export const remote = {
     saveLastLight(state);
     savePower(true);
     storeSavedLights(saved);
+  },
+
+  /** 내 조명을 담은 백업 파일의 내용. */
+  backup: () => writeBackup(state.saved),
+
+  /** 백업 파일의 조명을 내 조명에 더하고, 어떻게 됐는지 한 줄로 알려 준다. */
+  restore(text: string) {
+    const saved = readBackup(text, state.saved);
+    if (typeof saved === 'string') return saved;
+    const added = saved.length - state.saved.length;
+    if (!added) return '새로 더할 조명이 없어요';
+    try {
+      storeSavedLights(saved);
+    } catch (error) {
+      console.warn(error);
+      return '저장 공간이 가득 찼어요';
+    }
+    update({ saved });
+    return `조명 ${added}개를 더했어요`;
   },
 };

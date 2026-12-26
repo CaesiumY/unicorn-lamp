@@ -85,6 +85,20 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-weight: 600;
 }
 
+.backup { position: relative; }
+.backup button {
+  width: 100%;
+  min-height: 58px;
+  padding: 0 16px;
+  border-radius: 20px;
+  text-align: left;
+  font-size: 17px;
+  font-weight: 500;
+}
+.backup [role='status'] { font-size: 15px; color: #C3C3C6; }
+.saved-note { position: absolute; top: 6px; right: 22px; line-height: 58px; pointer-events: none; }
+.restored-note:not(:empty) { padding: 0 16px 10px; }
+
 .now {
   flex-shrink: 0;
   display: flex;
