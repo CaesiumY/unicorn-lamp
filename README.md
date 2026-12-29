@@ -93,6 +93,8 @@ main에 합치면 Cloudflare Pages가 빌드해 올립니다. 빌드 명령(`pnp
 | `tests/app.ts` | 시험에서 앱을 열고 가짜 기기를 조작하는 도구 |
 | `tests/screens.ts` | 모든 화면과 상태의 목록. 글이 잘리는지 보는 시험과 `pnpm shots`가 함께 쓴다 |
 | `scripts/shots.js` | 화면 사진 찍기와 커밋끼리 비교하기 |
+| `scripts/icons.js` | `docs/design/icon.svg`에서 앱 아이콘 뽑기(`pnpm icons`) |
+| `public/screenshots` | 설치 창에 나오는 화면 사진. 휴대폰에 저장하지 않는다 |
 | `prototype` | 실물로 명령을 확인한 시험 페이지 |
 | `docs/design` | 확정한 화면의 원본 |
 

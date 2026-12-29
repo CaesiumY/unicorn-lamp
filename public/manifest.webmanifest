@@ -1,8 +1,10 @@
 {
   "id": "/",
-  "name": "조명 리모컨",
-  "short_name": "조명",
+  "name": "유니콘 LED 리모컨",
+  "short_name": "유니콘 LED",
+  "description": "유니콘 건담 모형에 넣은 블루투스 LED를 휴대폰으로 켜고 바꾸는 리모컨입니다. 기본 조명과 연출을 한 번 눌러 켜고, 나만의 조명을 만들고, 타이머로 끌 수 있어요. 인터넷이 없어도 열립니다. 제조사와 관계없는 비공식 앱입니다.",
   "lang": "ko",
+  "categories": ["utilities", "entertainment"],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -12,5 +14,11 @@
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/screenshots/home.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "한 번 눌러 조명 바꾸기" },
+    { "src": "/screenshots/shows.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "순서대로 켜지는 연출" },
+    { "src": "/screenshots/make.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "나만의 조명 만들기" },
+    { "src": "/screenshots/timer.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "정한 시간에 끄는 타이머" }
   ]
 }

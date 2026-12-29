@@ -19,7 +19,8 @@ function serviceWorker(): Plugin {
           files.push(file.fileName === 'index.html' ? '/' : `/${file.fileName}`);
           hash.update(file.type === 'chunk' ? file.code : file.source);
         }
-        for (const name of readdirSync('public')) {
+        // 설치 창에서만 쓰는 public/screenshots는 휴대폰에 저장하지 않는다.
+        for (const { name } of readdirSync('public', { withFileTypes: true }).filter((entry) => entry.isFile())) {
           files.push(`/${name}`);
           hash.update(readFileSync(`public/${name}`));
         }

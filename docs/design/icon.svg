@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 갈라진 뿔과 그 아래 켜진 LED 하나. 고친 뒤에는 `pnpm icons`로 public의 PNG를 다시 뽑는다. -->
+  <!-- 휴대폰이 동그랗게 잘라도 남도록, 그림은 가운데에서 반지름 205 안에 둔다. -->
+  <defs>
+    <radialGradient id="glow" cx="256" cy="372" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#F0444F" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#F0444F" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#17171C"/>
+  <circle cx="256" cy="372" r="120" fill="url(#glow)"/>
+  <path fill="#F2F2F5" d="M98 134L256 250L414 134L316 272L256 322L196 272Z"/>
+  <circle cx="256" cy="372" r="31" fill="#F0444F"/>
+</svg>

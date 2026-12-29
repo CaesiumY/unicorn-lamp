@@ -22,6 +22,26 @@ test('휴대폰에 앱처럼 설치할 수 있다', async ({ page, context }) =>
   expect(installabilityErrors.map(({ errorId }) => errorId).filter((id) => id !== 'in-incognito')).toEqual([]);
 });
 
+test('설치 창에 설명과 사진이 나오고, 사진은 휴대폰에 저장하지 않는다', async ({ page }) => {
+  await page.goto('/');
+  await waitUntilSaved(page);
+  const { description, images, saved } = await page.evaluate(async () => {
+    const { description, icons, screenshots } = await (await fetch('/manifest.webmanifest')).json();
+    const images = await Promise.all([...icons, ...screenshots].map(async ({ src, sizes }) => {
+      const { width, height } = await createImageBitmap(await (await fetch(src)).blob());
+      return { src, sizes, actual: `${width}x${height}` };
+    }));
+    const names = await caches.keys();
+    const requests = await Promise.all(names.map(async (name) => (await caches.open(name)).keys()));
+    return { description, images, saved: requests.flat().map(({ url }) => new URL(url).pathname) };
+  });
+  expect(description).toBeTruthy();
+  expect(images.filter(({ src }) => src.startsWith('/screenshots/')).length).toBeGreaterThan(0);
+  for (const { src, sizes, actual } of images) expect(actual, src).toBe(sizes);
+  expect(saved).toContain('/icon-192.png');
+  expect(saved.filter((path) => path.startsWith('/screenshots'))).toEqual([]);
+});
+
 for (const [name, answer] of [
   ['로그인 화면으로 돌려보내도', { status: 302, headers: { location: '/login' } }],
   ['로그인하라는 답이 와도', { status: 401, contentType: 'text/html', body: '로그인하세요' }],
