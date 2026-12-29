@@ -11,17 +11,28 @@ function download(name: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-export function Backup() {
-  const picker = useRef<HTMLInputElement>(null);
+/** 내 조명을 파일로 내보내는 함수와, 방금 내보냈는지. "저장했어요"는 잠깐만 보인다. 다시 내보내면 처음부터 센다. */
+export function useExport() {
   const [exported, setExported] = useState(0);
-  const [restored, setRestored] = useState('');
 
-  // "저장했어요"는 잠깐만 보인다. 다시 내보내면 처음부터 센다.
   useEffect(() => {
     if (!exported) return;
     const timer = setTimeout(() => setExported(0), 1600);
     return () => clearTimeout(timer);
   }, [exported]);
+
+  function exportLights() {
+    download('내 조명.json', remote.backup());
+    setExported((count) => count + 1);
+  }
+
+  return { exported: exported > 0, exportLights };
+}
+
+export function Backup() {
+  const picker = useRef<HTMLInputElement>(null);
+  const { exported, exportLights } = useExport();
+  const [restored, setRestored] = useState('');
 
   async function restore(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -34,7 +45,7 @@ export function Backup() {
     <>
       <h2 className="group-name" id="backup-name">내 조명 백업</h2>
       <section className="group backup" aria-labelledby="backup-name">
-        <Button onClick={() => { download('내 조명.json', remote.backup()); setExported((count) => count + 1); }}>
+        <Button onClick={exportLights}>
           파일로 내보내기
         </Button>
         <span role="status" className="saved-note">{exported ? '저장했어요' : ''}</span>

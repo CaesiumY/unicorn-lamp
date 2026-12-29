@@ -20,8 +20,6 @@ test('휴대폰에 앱처럼 설치할 수 있다', async ({ page, context }) =>
   const chrome = await context.newCDPSession(page);
   const { installabilityErrors } = await chrome.send('Page.getInstallabilityErrors');
   expect(installabilityErrors.map(({ errorId }) => errorId).filter((id) => id !== 'in-incognito')).toEqual([]);
-  // Vercel 미리보기는 로그인 쿠키가 있어야 매니페스트를 받을 수 있다.
-  await expect(page.locator('link[rel=manifest]')).toHaveAttribute('crossorigin', 'use-credentials');
 });
 
 for (const [name, answer] of [

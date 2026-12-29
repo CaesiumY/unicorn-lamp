@@ -178,6 +178,34 @@ export async function enlarge(page: Page, [, size, text]: (typeof LARGE_TEXT)[nu
   await page.addStyleTag({ content: `html { text-size-adjust: ${text}; }` });
 }
 
+const OLD_ADDRESS = 'https://unicorn-lamp.vercel.app';
+
+/** 시험하는 앱을 옛 주소에서 연다. */
+export async function openAtOldAddress(page: Page) {
+  await page.route(`${OLD_ADDRESS}/**`, async (route) => {
+    const { pathname } = new URL(route.request().url());
+    const response = await fetch(new URL(pathname, test.info().project.use.baseURL));
+    await route.fulfill({
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? undefined,
+      body: Buffer.from(await response.arrayBuffer()),
+    });
+  });
+  await page.goto(OLD_ADDRESS);
+}
+
+/** 내 조명이 하나 있는 휴대폰에서 앱을 옛 주소로 다시 연다. */
+export async function openAtOldAddressWithLight(page: Page) {
+  await openAtOldAddress(page);
+  await press(page, '여기서 계속 쓰기');
+  await press(page, '연결하기');
+  await page.getByRole('tab', { name: '내 조명' }).click();
+  await press(page, '조명 만들기');
+  await press(page, '저장');
+  await page.reload();
+  await expect(page.getByRole('button', { name: '내 조명 내보내기' })).toBeVisible();
+}
+
 /** 앱을 열고 본체를 연결해 첫 화면까지 간다. */
 export async function openConnected(page: Page) {
   await page.goto('/');
