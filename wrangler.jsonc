@@ -3,8 +3,8 @@
   "compatibility_date": "2026-12-28",
   // 서버 코드 없이 빌드한 파일만 올린다.
   "assets": { "directory": "./dist" },
-  // 휴대폰에 저장한 조명은 주소마다 따로라서, 앱이 열리는 주소를 하나만 둔다.
-  "routes": [{ "pattern": "unicorn-lamp.caesiumy.dev", "custom_domain": true }],
-  "workers_dev": false,
+  // 앱은 https://unicorn-lamp.dbs2636.workers.dev 에서 열린다.
+  // 휴대폰에 저장한 조명은 주소마다 따로라서, 버전마다 생기는 주소는 만들지 않는다.
+  "workers_dev": true,
   "preview_urls": false
 }
