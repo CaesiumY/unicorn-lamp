@@ -77,7 +77,7 @@ pnpm shots origin/main   # main과 비교해 달라진 화면만 모으기
 
 main에 합치면 Cloudflare Pages가 빌드해 올립니다. 빌드 명령(`pnpm build`)과 올릴 폴더(`dist`)는 Cloudflare 대시보드에 있습니다. PR의 미리보기 주소는 없습니다.
 
-옛 주소 https://unicorn-lamp.vercel.app 은 주소가 바뀌었다고 알리려고 남겨 두었습니다. 자동으로 배포되지 않으며, 안내를 고치면 Vercel에서 직접 다시 배포합니다.
+옛 주소 https://unicorn-lamp.vercel.app 을 열면 새 주소로 넘어갑니다. 내 조명을 저장해 둔 휴대폰에서는 넘어가지 않고, 내 조명을 옮기는 방법을 알려 줍니다. 자동으로 배포되지 않으며, 이 동작을 고치면 Vercel에서 직접 다시 배포합니다.
 
 ### 구조
 
