@@ -20,7 +20,7 @@ export function App() {
   // 다른 화면에 다녀와도 보던 목록이 그대로 있게 여기에 둔다.
   const [list, setList] = useState<string | null>(null);
   const [moved, setMoved] = useState(isOldAddress);
-  if (moved) return <Moved saved={saved} onStay={() => { setMoved(false); remote.start(); }} />;
+  if (moved) return <Moved onStay={() => { setMoved(false); remote.start(); }} />;
   if (!canUseBluetooth()) {
     return <Notice title="이 브라우저에서는 쓸 수 없어요" help="안드로이드 휴대폰의 Chrome에서 열어 주세요" />;
   }

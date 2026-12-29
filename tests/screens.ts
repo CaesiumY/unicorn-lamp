@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openAtOldAddress, openAtOldAddressWithLight, openBothConnected, openConnected, press, reopenConnected, willPick, type GadgetHandle } from './app.ts';
+import { expect, openAtOldAddressWithLight, openBothConnected, openConnected, press, reopenConnected, willPick, type GadgetHandle } from './app.ts';
 import type { FakeOptions } from './fake/bluetooth.ts';
 
 type Tools = { page: Page; body: GadgetHandle; stand: GadgetHandle };
@@ -59,7 +59,6 @@ async function timer(tools: Tools, open = openConnected) {
 /** 화면에 보이는 것이 다른 화면과 상태. 새로 만들면 여기에 더한다. */
 export const SCREENS: Screen[] = [
   { file: 'unsupported', title: '쓸 수 없는 브라우저', fake: { supported: false }, open: ({ page }) => page.goto('/') },
-  { file: 'moved', title: '옛 주소', open: ({ page }) => openAtOldAddress(page) },
   { file: 'moved-saved', title: '내 조명이 있는 옛 주소', open: ({ page }) => openAtOldAddressWithLight(page) },
   {
     file: 'moved-exported',
