@@ -4,3 +4,4 @@ test-results/
 shots/
 playwright-report/
 .vercel/
+.wrangler/
