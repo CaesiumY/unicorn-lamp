@@ -43,6 +43,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
 .intro { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; }
 .intro p { margin-top: 10px; font-size: 17px; line-height: 1.5; color: #C3C3C6; }
 .intro p span { display: block; }
+.intro ol { margin: 14px 0 0; padding-left: 24px; font-size: 17px; line-height: 1.6; }
+.intro li::marker { font-weight: 700; color: #C3C3C6; }
 .intro [role='alert'] { color: #FFFFFF; }
 
 .primary {
@@ -55,6 +57,8 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   font-size: 18px;
   font-weight: 700;
 }
+a.primary { display: grid; place-items: center; text-decoration: none; }
+a.primary:focus-visible { outline: 3px solid #FFFFFF; }
 .primary[data-disabled] { background: #202027; color: #C3C3C6; }
 .primary:focus-visible { outline-offset: 3px; }
 
@@ -110,6 +114,7 @@ button:focus-visible { outline: 3px solid #FFFFFF; outline-offset: -3px; }
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   gap: 8px;
   width: 100%;
   min-height: 48px;

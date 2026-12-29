@@ -4,8 +4,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { remote } from './remote.ts';
 import { App } from './screens/App.tsx';
+import { isOldAddress } from './screens/Moved.tsx';
 
-remote.start();
+// 옛 주소에서 안내가 떠 있는 동안 기기를 붙잡으면, 새 주소의 앱이 그 기기에 연결하지 못한다.
+if (!isOldAddress()) remote.start();
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

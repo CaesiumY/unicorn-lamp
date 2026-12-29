@@ -8,7 +8,7 @@ MGEX 유니콘 건담 모형에 넣은 블루투스 LED 킷을 안드로이드 �
   <img src="docs/images/timer.png" width="240" alt="타이머 화면. 30분을 골랐고 불이 꺼질 시각이 보인다">
 </p>
 
-**https://unicorn-lamp.vercel.app** 을 안드로이드 휴대폰의 Chrome에서 열면 바로 쓸 수 있습니다. 같은 LED 킷이 있다면 가입도, 따로 설치할 것도 없습니다.
+**https://unicorn-lamp.pages.dev** 를 안드로이드 휴대폰의 Chrome에서 열면 바로 쓸 수 있습니다. 같은 LED 킷이 있다면 가입도, 따로 설치할 것도 없습니다.
 
 > [!NOTE]
 > 만든 사람의 유니콘으로만 확인했습니다. 다른 유니콘에서 연결되지 않거나 다르게 움직이면 [이슈](https://github.com/CaesiumY/unicorn-lamp/issues)로 알려 주세요.
@@ -31,7 +31,7 @@ MGEX 유니콘 건담 모형에 넣은 블루투스 LED 킷을 안드로이드 �
 
 ## 쓰는 법
 
-1. 유니콘의 전원을 켜고, 휴대폰 Chrome에서 https://unicorn-lamp.vercel.app 을 엽니다.
+1. 유니콘의 전원을 켜고, 휴대폰 Chrome에서 https://unicorn-lamp.pages.dev 를 엽니다.
 2. "연결하기"를 누르고 목록에서 `632-`로 시작하는 기기를 고릅니다. 두 개가 보이면 아무거나 골라도 됩니다.
 3. 다른 하나도 쓰려면 설정에서 "기기 추가"를 누릅니다. 연결된 기기에는 모두 같은 조명이 켜집니다.
 4. Chrome 메뉴에서 홈 화면에 추가하면 앱처럼 열립니다.
@@ -72,6 +72,12 @@ pnpm shots origin/main   # main과 비교해 달라진 화면만 모으기
 ```
 
 보통 글자와 큰 글자 두 가지로 찍습니다. 찍을 화면은 `tests/screens.ts`에 있습니다.
+
+### 배포
+
+main에 합치면 Cloudflare Pages가 빌드해 올립니다. 빌드 명령(`pnpm build`)과 올릴 폴더(`dist`)는 Cloudflare 대시보드에 있습니다. PR의 미리보기 주소는 없습니다.
+
+옛 주소 https://unicorn-lamp.vercel.app 은 주소가 바뀌었다고 알리려고 남겨 두었습니다. 자동으로 배포되지 않으며, 안내를 고치면 Vercel에서 직접 다시 배포합니다.
 
 ### 구조
 
