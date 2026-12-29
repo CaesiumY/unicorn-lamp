@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
     "shots": "node scripts/shots.js",
+    "icons": "node scripts/icons.js",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
