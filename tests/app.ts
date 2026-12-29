@@ -178,44 +178,6 @@ export async function enlarge(page: Page, [, size, text]: (typeof LARGE_TEXT)[nu
   await page.addStyleTag({ content: `html { text-size-adjust: ${text}; }` });
 }
 
-const OLD_ADDRESS = 'https://unicorn-lamp.vercel.app';
-export const NEW_ADDRESS = 'https://unicorn-lamp.pages.dev/';
-
-/** 시험하는 앱을 옛 주소에서 연다. 새 주소에는 빈 화면을 둔다. */
-export async function openAtOldAddress(page: Page) {
-  await serveAtOldAddress(page);
-  await page.route(`${NEW_ADDRESS}**`, (route) => route.fulfill({ contentType: 'text/html', body: '' }));
-  await page.goto(OLD_ADDRESS);
-}
-
-/** 내 조명이 하나 있는 휴대폰에서 앱을 옛 주소로 연다. */
-export async function openAtOldAddressWithLight(page: Page) {
-  await openConnected(page);
-  await page.getByRole('tab', { name: '내 조명' }).click();
-  await press(page, '조명 만들기');
-  await press(page, '저장');
-  await expect(page.getByRole('button', { name: '조명 만들기' })).toBeVisible();
-  const lights = await page.evaluate(() => localStorage.getItem('saved-lights')!);
-  await serveAtOldAddress(page);
-  // 앱이 새 주소로 넘기기 전에 조명을 넣으려고, 앱이 아닌 파일을 먼저 연다.
-  await page.goto(`${OLD_ADDRESS}/manifest.webmanifest`);
-  await page.evaluate((lights) => localStorage.setItem('saved-lights', lights), lights);
-  await page.goto(OLD_ADDRESS);
-  await expect(page.getByRole('button', { name: '내 조명 내보내기' })).toBeVisible();
-}
-
-async function serveAtOldAddress(page: Page) {
-  await page.route(`${OLD_ADDRESS}/**`, async (route) => {
-    const { pathname } = new URL(route.request().url());
-    const response = await fetch(new URL(pathname, test.info().project.use.baseURL));
-    await route.fulfill({
-      status: response.status,
-      contentType: response.headers.get('content-type') ?? undefined,
-      body: Buffer.from(await response.arrayBuffer()),
-    });
-  });
-}
-
 /** 앱을 열고 본체를 연결해 첫 화면까지 간다. */
 export async function openConnected(page: Page) {
   await page.goto('/');
